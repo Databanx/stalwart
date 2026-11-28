@@ -46,6 +46,7 @@ pub struct Compiler {
     pub(crate) max_includes: usize,
     pub(crate) no_capability_check: bool,
     pub(crate) disabled_capabilities: AHashSet<Capability>,
+    pub(crate) unknown_capabilities_disabled: bool,
     pub(crate) functions: AHashMap<String, (u32, u32)>,
 }
 
@@ -117,6 +118,7 @@ pub struct Context<'x> {
     pub(crate) pending: Pending<'x>,
     pub(crate) error: Option<RuntimeError>,
     pub(crate) rejected: bool,
+    pub(crate) hop_limited: bool,
     pub(crate) included: Vec<Script<'x>>,
     pub(crate) vars_global: AHashMap<Cow<'x, str>, Variable<'x>>,
     pub(crate) vars_env: AHashMap<Cow<'static, str>, Variable<'x>>,
@@ -138,6 +140,7 @@ pub struct Context<'x> {
     pub(crate) num_instructions: usize,
     pub(crate) num_scanned_bytes: usize,
     pub(crate) num_out_messages: usize,
+    pub(crate) has_replied: bool,
 
     pub(crate) arena: &'x mut Arena,
 }

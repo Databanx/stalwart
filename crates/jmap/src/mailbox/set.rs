@@ -19,7 +19,10 @@ use common::{
     Server,
     auth::AccessToken,
     sharing::EffectiveAcl,
-    storage::index::{ObjectIndexBuilder, PresenceFlags, RewritePresence},
+    storage::{
+        create_lock::CreateLock,
+        index::{ObjectIndexBuilder, PresenceFlags, RewritePresence},
+    },
 };
 use email::{
     cache::{
@@ -30,6 +33,7 @@ use email::{
     mailbox::{
         Mailbox,
         destroy::{MailboxDestroy, MailboxDestroyError},
+        manage::MailboxFnc,
         merge_subscription,
         role::RoleChange,
     },
@@ -73,6 +77,15 @@ pub struct SetContext<'x> {
     mailbox_ids: RoaringBitmap,
     will_destroy: Vec<Id>,
     counters: AHashMap<u32, MailboxCounters>,
+    claimed_names: AHashMap<NameClaim, Option<u32>>,
+}
+
+type NameClaim = (ParentRef, String);
+
+pub struct PreparedMailbox {
+    builder: ObjectIndexBuilder<Archive<Mailbox>, Mailbox>,
+    parent: ParentRef,
+    name_claim: Option<NameClaim>,
 }
 
 #[derive(Clone, Copy)]
@@ -146,21 +159,21 @@ pub trait MailboxSet: Sync + Send {
         using: CapabilityIds,
     ) -> impl Future<Output = trc::Result<SetResponse<mailbox::Mailbox>>> + Send;
 
-    #[allow(clippy::type_complexity)]
+    fn apply_mailbox_set(
+        &self,
+        request: SetRequest<'_, mailbox::Mailbox>,
+        access_token: &AccessToken,
+        using: CapabilityIds,
+        lock: Option<&CreateLock>,
+    ) -> impl Future<Output = trc::Result<SetResponse<mailbox::Mailbox>>> + Send;
+
     fn mailbox_set_item(
         &self,
         changes_: Map<'_, MailboxProperty, MailboxValue>,
         update: Option<(u32, Archive<Mailbox>)>,
         ctx: &SetContext,
         resolver: Option<&CreateResolver<'_>>,
-    ) -> impl Future<
-        Output = trc::Result<
-            Result<
-                (ObjectIndexBuilder<Archive<Mailbox>, Mailbox>, ParentRef),
-                SetError<MailboxProperty>,
-            >,
-        >,
-    > + Send;
+    ) -> impl Future<Output = trc::Result<Result<PreparedMailbox, SetError<MailboxProperty>>>> + Send;
 }
 
 impl ResolveCreatedReference<MailboxProperty, MailboxValue> for CreateResolver<'_> {
@@ -170,19 +183,64 @@ impl ResolveCreatedReference<MailboxProperty, MailboxValue> for CreateResolver<'
 }
 
 impl MailboxSet for Server {
-    #[allow(clippy::blocks_in_conditions)]
     async fn mailbox_set(
+        &self,
+        request: SetRequest<'_, mailbox::Mailbox>,
+        access_token: &AccessToken,
+        using: CapabilityIds,
+    ) -> trc::Result<SetResponse<mailbox::Mailbox>> {
+        let changes_names = request
+            .create
+            .as_ref()
+            .is_some_and(|create| !create.is_empty())
+            || request
+                .update
+                .iter()
+                .flat_map(|update| update.iter())
+                .any(|(_, object)| {
+                    object.as_object().is_some_and(|object| {
+                        object.keys().any(|key| {
+                            matches!(
+                                key,
+                                Key::Property(MailboxProperty::Name | MailboxProperty::ParentId)
+                            )
+                        })
+                    })
+                });
+        if !changes_names {
+            return self
+                .apply_mailbox_set(request, access_token, using, None)
+                .await;
+        }
+
+        let lock = self
+            .lock_mailbox_names(request.account_id.document_id())
+            .await?;
+        let result = self
+            .apply_mailbox_set(request, access_token, using, Some(&lock))
+            .await;
+        self.unlock_mailbox_names(lock).await;
+        result
+    }
+
+    #[allow(clippy::blocks_in_conditions)]
+    async fn apply_mailbox_set(
         &self,
         mut request: SetRequest<'_, mailbox::Mailbox>,
         access_token: &AccessToken,
         using: CapabilityIds,
+        lock: Option<&CreateLock>,
     ) -> trc::Result<SetResponse<mailbox::Mailbox>> {
         // Prepare response
         let account_id = request.account_id.document_id();
         let on_destroy_remove_emails = request.arguments.on_destroy_remove_emails.unwrap_or(false);
         let object_metadata = ObjectMetadata::new(self, access_token, using, MetadataType::Mailbox);
         let sampled = object_metadata.viewer_change_id(self, account_id).await?;
-        let cache = self.get_cached_messages(account_id).await?;
+        let cache = if lock.is_some() {
+            self.get_current_messages(account_id).await?
+        } else {
+            self.get_cached_messages(account_id).await?
+        };
         let shared_state = cache.get_state(true);
         let mut response = SetResponse::from_request(&request, self.core.jmap.set_max_objects)?
             .with_state(sampled.assert_state(shared_state.clone(), &request.if_in_state)?);
@@ -232,6 +290,7 @@ impl MailboxSet for Server {
             mailbox_ids: RoaringBitmap::from_iter(cache.mailboxes.index.keys()),
             will_destroy,
             counters,
+            claimed_names: AHashMap::new(),
         };
         let mut change_id = None;
 
@@ -277,7 +336,11 @@ impl MailboxSet for Server {
                 )
                 .await?
             {
-                Ok((mut builder, parent)) => {
+                Ok(PreparedMailbox {
+                    mut builder,
+                    parent,
+                    name_claim,
+                }) => {
                     let my_rights = if ctx.is_shared {
                         JmapRights::rights::<mailbox::Mailbox>(
                             builder
@@ -343,6 +406,9 @@ impl MailboxSet for Server {
                     batch.commit_point();
 
                     pending_creates.insert(id.clone(), slot);
+                    if let Some(name_claim) = name_claim {
+                        ctx.claimed_names.insert(name_claim, None);
+                    }
                     created.push((id, slot, omitted, my_rights));
                 }
                 Err(err) => {
@@ -371,6 +437,8 @@ impl MailboxSet for Server {
                 );
             }
         }
+
+        ctx.claimed_names.clear();
 
         // Process updates
         let mut will_update = Vec::with_capacity(request.update.as_ref().map_or(0, |u| u.len()));
@@ -457,8 +525,17 @@ impl MailboxSet for Server {
                                 .with_description("You are not allowed to modify this mailbox."),
                         );
                         continue 'update;
-                    } else if object.contains_key(&Key::Property(MailboxProperty::ShareWith))
-                        && !acl.contains(Acl::Share)
+                    } else if !acl.contains(Acl::Share)
+                        && object.keys().any(|key| match key {
+                            Key::Property(MailboxProperty::ShareWith) => true,
+                            Key::Property(MailboxProperty::Pointer(pointer)) => matches!(
+                                pointer.first(),
+                                Some(JsonPointerItem::Key(Key::Property(
+                                    MailboxProperty::ShareWith
+                                )))
+                            ),
+                            _ => false,
+                        })
                     {
                         ctx.response.not_updated.append(
                             id,
@@ -526,7 +603,11 @@ impl MailboxSet for Server {
                     .mailbox_set_item(object, (document_id, mailbox).into(), &ctx, None)
                     .await?
                 {
-                    Ok((mut builder, parent)) => {
+                    Ok(PreparedMailbox {
+                        mut builder,
+                        parent,
+                        name_claim,
+                    }) => {
                         batch
                             .with_account_id(account_id)
                             .with_collection(Collection::Mailbox);
@@ -591,6 +672,9 @@ impl MailboxSet for Server {
                                     .caused_by(trc::location!())?;
                             }
                             batch.commit_point();
+                        }
+                        if let Some(name_claim) = name_claim {
+                            ctx.claimed_names.insert(name_claim, Some(document_id));
                         }
                         will_update.push(id);
                     }
@@ -713,12 +797,7 @@ impl MailboxSet for Server {
         update: Option<(u32, Archive<Mailbox>)>,
         ctx: &SetContext<'_>,
         resolver: Option<&CreateResolver<'_>>,
-    ) -> trc::Result<
-        Result<
-            (ObjectIndexBuilder<Archive<Mailbox>, Mailbox>, ParentRef),
-            SetError<MailboxProperty>,
-        >,
-    > {
+    ) -> trc::Result<Result<PreparedMailbox, SetError<MailboxProperty>>> {
         // Parse properties
         let mut changes = update
             .as_ref()
@@ -985,25 +1064,48 @@ impl MailboxSet for Server {
         }
 
         // Verify that the mailbox name is unique.
+        let mut name_claim = None;
         if !changes.name.is_empty() {
-            // Obtain parent mailbox id
-            let lower_name = changes.name.to_lowercase();
-            let current_id = update.as_ref().map(|(document_id, _)| *document_id);
             if update.as_ref().is_none_or(|(_, m)| {
                 m.inner.name != changes.name || m.inner.parent_id != changes.parent_id
-            }) && let Some(parent_cache_id) = parent.cache_id()
-                && let Some(existing) = cached_mailboxes.mailboxes.items.iter().find(|m| {
-                    Some(m.document_id) != current_id
-                        && m.parent_id() == parent_cache_id
-                        && m.name.to_lowercase() == lower_name
-                })
-            {
-                return Ok(Err(SetError::already_exists()
-                    .with_existing_id(Id::from(existing.document_id))
-                    .with_description(format!(
+            }) {
+                let lower_name = changes
+                    .name
+                    .chars()
+                    .flat_map(char::to_lowercase)
+                    .collect::<String>();
+                let current_id = update.as_ref().map(|(document_id, _)| *document_id);
+                if let Some(parent_cache_id) = parent.cache_id()
+                    && let Some(existing) = cached_mailboxes.mailboxes.items.iter().find(|m| {
+                        Some(m.document_id) != current_id
+                            && m.parent_id() == parent_cache_id
+                            && m.name
+                                .chars()
+                                .flat_map(char::to_lowercase)
+                                .eq(lower_name.chars())
+                    })
+                {
+                    return Ok(Err(SetError::already_exists()
+                        .with_existing_id(Id::from(existing.document_id))
+                        .with_description(format!(
+                            "A mailbox with name '{}' already exists.",
+                            changes.name
+                        ))));
+                }
+                let claim = (parent, lower_name);
+                if let Some(holder) = ctx.claimed_names.get(&claim) {
+                    let err = match holder {
+                        Some(document_id) => {
+                            SetError::already_exists().with_existing_id(Id::from(*document_id))
+                        }
+                        None => SetError::invalid_properties().with_property(MailboxProperty::Name),
+                    };
+                    return Ok(Err(err.with_description(format!(
                         "A mailbox with name '{}' already exists.",
                         changes.name
                     ))));
+                }
+                name_claim = Some(claim);
             }
         } else {
             return Ok(Err(SetError::invalid_properties()
@@ -1030,11 +1132,12 @@ impl MailboxSet for Server {
         }
 
         // Validate
-        Ok(Ok((
-            ObjectIndexBuilder::new()
+        Ok(Ok(PreparedMailbox {
+            builder: ObjectIndexBuilder::new()
                 .with_changes(changes)
                 .with_current_opt(current),
             parent,
-        )))
+            name_claim,
+        }))
     }
 }

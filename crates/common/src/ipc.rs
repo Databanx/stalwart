@@ -249,6 +249,7 @@ pub enum QueueEventStatus {
     Completed,
     Locked,
     Deferred,
+    Failed,
 }
 
 #[derive(Debug)]
@@ -323,6 +324,15 @@ impl TrainTaskController {
 impl BroadcastEvent {
     pub fn reload(object: ObjectType) -> Self {
         BroadcastEvent::RegistryChange(RegistryChange::Reload(object))
+    }
+}
+
+impl RegistryChange {
+    pub fn object(&self) -> ObjectType {
+        match self {
+            RegistryChange::Insert(id) | RegistryChange::Delete(id) => id.object(),
+            RegistryChange::Reload(object) => *object,
+        }
     }
 }
 

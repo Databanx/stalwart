@@ -105,7 +105,8 @@ impl<T: SessionStream> Session<T> {
                 .await
             {
                 Ok((response, limited_uid)) => {
-                    let response = response.serialize(&tag);
+                    let mut response = response.serialize(&tag);
+                    mailbox.announce_appended(&mut response);
                     let status = StatusResponse::completed(if !is_sort {
                         Command::Search(is_uid)
                     } else {

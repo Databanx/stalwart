@@ -14,7 +14,7 @@ use ahash::AHashSet;
 use registry::{
     schema::{
         prelude::{Object, ObjectInner, ObjectType, Property},
-        structs::{Account, Credential, EmailAlias},
+        structs::{Account, Credential, DnsManagement, EmailAlias},
     },
     types::{id::ObjectId, list::List},
 };
@@ -82,6 +82,12 @@ impl Inner {
 pub struct CacheInvalidationBuilder {
     changes: AHashSet<CacheInvalidation>,
     revoke_oauth_grants: Vec<u32>,
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    tenant_members: Vec<u32>,
+    // SPDX-SnippetEnd
 }
 
 impl CacheInvalidationBuilder {
@@ -187,6 +193,49 @@ impl CacheInvalidationBuilder {
                 }
             }
 
+            (ObjectInner::Account(current), ObjectInner::Account(new))
+                if let (Account::Resource(current), Account::Resource(new)) =
+                    (current.as_ref(), new.as_ref()) =>
+            {
+                let was_renamed =
+                    (current.name != new.name) || (current.domain_id != new.domain_id);
+                // SPDX-SnippetBegin
+                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+                // SPDX-License-Identifier: LicenseRef-SEL
+                #[cfg(feature = "enterprise")]
+                let tenant_changed = current.member_tenant_id != new.member_tenant_id;
+                // SPDX-SnippetEnd
+                #[cfg(not(feature = "enterprise"))]
+                let tenant_changed = false;
+                let aliases_changed = current.aliases != new.aliases;
+
+                if was_renamed
+                    || aliases_changed
+                    || tenant_changed
+                    || current.kind != new.kind
+                    || current.quotas != new.quotas
+                    || current.locale != new.locale
+                    || current.description != new.description
+                {
+                    self.invalidate(CacheInvalidation::Account(id));
+                }
+
+                if was_renamed || aliases_changed {
+                    self.invalidate_negative_email(&new_object.inner);
+                }
+
+                if tenant_changed
+                    || current.roles != new.roles
+                    || current.permissions != new.permissions
+                {
+                    self.invalidate(CacheInvalidation::AccessToken(id));
+                }
+
+                if was_renamed {
+                    self.invalidate(CacheInvalidation::GroupwareResources(id));
+                }
+            }
+
             (ObjectInner::Domain(current), ObjectInner::Domain(new)) => {
                 // SPDX-SnippetBegin
                 // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
@@ -204,6 +253,10 @@ impl CacheInvalidationBuilder {
                     || (current.catch_all_address != new.catch_all_address)
                     || (current.sub_addressing != new.sub_addressing)
                     || (current.allow_relaying != new.allow_relaying)
+                    || (current.dns_management.allows_subdomain_signing()
+                        != new.dns_management.allows_subdomain_signing())
+                    || (matches!(current.dns_management, DnsManagement::Automatic(_))
+                        != matches!(new.dns_management, DnsManagement::Automatic(_)))
                     || (current.enable != new.enable)
                 {
                     self.invalidate(CacheInvalidation::Domain(id));
@@ -254,11 +307,13 @@ impl CacheInvalidationBuilder {
             // SPDX-License-Identifier: LicenseRef-SEL
             #[cfg(feature = "enterprise")]
             (ObjectInner::Tenant(current), ObjectInner::Tenant(new)) => {
-                if (current.permissions != new.permissions)
-                    || (current.roles != new.roles)
-                    || (current.quotas != new.quotas)
-                {
+                let permissions_changed =
+                    (current.permissions != new.permissions) || (current.roles != new.roles);
+                if permissions_changed || (current.quotas != new.quotas) {
                     self.invalidate(CacheInvalidation::Tenant(id));
+                }
+                if permissions_changed && !self.tenant_members.contains(&id) {
+                    self.tenant_members.push(id);
                 }
 
                 if current.logo != new.logo {
@@ -375,6 +430,7 @@ impl CacheInvalidationBuilder {
             ObjectInner::Account(account) => match account.as_ref() {
                 Account::User(account) => (&account.name, account.domain_id, &account.aliases),
                 Account::Group(account) => (&account.name, account.domain_id, &account.aliases),
+                Account::Resource(account) => (&account.name, account.domain_id, &account.aliases),
             },
             ObjectInner::MailingList(list) => (&list.name, list.domain_id, &list.aliases),
             _ => return,
@@ -423,7 +479,7 @@ impl Server {
     ) {
         changes.invalidate(CacheInvalidation::AccessToken(grantee_id));
         let result = match self.try_account(grantee_id).await {
-            Ok(Some(grantee)) if !grantee.is_user_account() => self
+            Ok(Some(grantee)) if grantee.is_group_account() => self
                 .registry()
                 .query::<RoaringBitmap>(
                     RegistryQuery::new(ObjectType::Account)
@@ -460,6 +516,16 @@ impl Server {
                 );
             }
         }
+
+        // SPDX-SnippetBegin
+        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+        // SPDX-License-Identifier: LicenseRef-SEL
+        #[cfg(feature = "enterprise")]
+        for tenant_id in std::mem::take(&mut changes.tenant_members) {
+            self.invalidate_tenant_members(tenant_id, &mut changes.changes)
+                .await?;
+        }
+        // SPDX-SnippetEnd
 
         let mut changes = changes.changes;
         if changes.is_empty() {
@@ -498,19 +564,10 @@ impl Server {
                             // SPDX-License-Identifier: LicenseRef-SEL
                             #[cfg(feature = "enterprise")]
                             ObjectType::Tenant => {
-                                // Invalidate all accounts of the tenant
                                 let tenant_id = linked_object.id().document_id();
                                 changes.insert(CacheInvalidation::Tenant(tenant_id));
-                                for account_id in self
-                                    .registry()
-                                    .query::<RoaringBitmap>(
-                                        RegistryQuery::new(ObjectType::Account)
-                                            .with_tenant(tenant_id.into()),
-                                    )
-                                    .await?
-                                {
-                                    changes.insert(CacheInvalidation::AccessToken(account_id));
-                                }
+                                self.invalidate_tenant_members(tenant_id, &mut changes)
+                                    .await?;
                             }
                             // SPDX-SnippetEnd
                             ObjectType::Role => {
@@ -533,6 +590,30 @@ impl Server {
             .await;
         Ok(())
     }
+
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    async fn invalidate_tenant_members(
+        &self,
+        tenant_id: u32,
+        changes: &mut AHashSet<CacheInvalidation>,
+    ) -> trc::Result<()> {
+        use trc::AddContext;
+
+        let account_ids = self
+            .registry()
+            .query::<RoaringBitmap>(
+                RegistryQuery::new(ObjectType::Account).with_tenant(tenant_id.into()),
+            )
+            .await
+            .caused_by(trc::location!())?;
+        changes.reserve(usize::try_from(account_ids.len()).unwrap_or_default());
+        changes.extend(account_ids.into_iter().map(CacheInvalidation::AccessToken));
+        Ok(())
+    }
+    // SPDX-SnippetEnd
 
     pub fn invalidate_all_local_caches(&self) {
         self.invalidate_all_local_negative_caches();

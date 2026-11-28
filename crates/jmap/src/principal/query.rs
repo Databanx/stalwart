@@ -16,7 +16,7 @@ use jmap_proto::{
 };
 use registry::{
     schema::{
-        enums::AccountType,
+        enums::{AccountType, ResourceKind},
         prelude::{ObjectType, Permission, Property},
     },
     types::EnumImpl,
@@ -83,8 +83,8 @@ impl PrincipalQuery for Server {
         for cond in std::mem::take(&mut request.filter) {
             match cond {
                 Filter::Property(cond) => match cond {
-                    PrincipalFilter::Name(name) | PrincipalFilter::Email(name) => {
-                        let account_id = self.account_id_from_email(&name, false).await?;
+                    PrincipalFilter::Email(address) => {
+                        let account_id = self.account_id_from_email(&address, false).await?;
                         filters.push(SearchFilter::is_in_set(
                             visible_principal_ids(self, access_token, account_id).await?,
                         ));
@@ -113,7 +113,13 @@ impl PrincipalQuery for Server {
                                 .collect::<RoaringBitmap>(),
                         ));
                     }
-                    PrincipalFilter::Text(text) => {
+                    PrincipalFilter::Name(text) | PrincipalFilter::Text(text) => {
+                        let mut ids = if text.contains('@') {
+                            let account_id = self.account_id_from_email(&text, false).await?;
+                            visible_principal_ids(self, access_token, account_id).await?
+                        } else {
+                            RoaringBitmap::new()
+                        };
                         let query = RegistryQuery::new(ObjectType::Account);
                         // SPDX-SnippetBegin
                         // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
@@ -121,18 +127,24 @@ impl PrincipalQuery for Server {
                         #[cfg(feature = "enterprise")]
                         let query = query.with_tenant(access_token.tenant_id());
                         // SPDX-SnippetEnd
-                        filters.push(SearchFilter::is_in_set(
-                            self.registry()
-                                .query::<RoaringBitmap>(query.text(Property::Text, text))
-                                .await
-                                .caused_by(trc::location!())?,
-                        ));
+                        ids |= self
+                            .registry()
+                            .query::<RoaringBitmap>(query.text(Property::Text, text))
+                            .await
+                            .caused_by(trc::location!())?;
+                        filters.push(SearchFilter::is_in_set(ids));
                     }
                     PrincipalFilter::Type(principal_type) => {
-                        let typ = match principal_type {
-                            PrincipalType::Individual => AccountType::User,
-                            PrincipalType::Group => AccountType::Group,
-                            _ => {
+                        let (property, value) = match principal_type {
+                            PrincipalType::Individual => {
+                                (Property::Type, AccountType::User.to_id())
+                            }
+                            PrincipalType::Group => (Property::Type, AccountType::Group.to_id()),
+                            PrincipalType::Location => (Property::Kind, ResourceKind::Room.to_id()),
+                            PrincipalType::Resource => {
+                                (Property::Kind, ResourceKind::Equipment.to_id())
+                            }
+                            PrincipalType::Other => {
                                 filters.push(SearchFilter::is_in_set(Default::default()));
                                 continue;
                             }
@@ -147,7 +159,7 @@ impl PrincipalQuery for Server {
                         // SPDX-SnippetEnd
                         filters.push(SearchFilter::is_in_set(
                             self.registry()
-                                .query::<RoaringBitmap>(query.equal(Property::Type, typ.to_id()))
+                                .query::<RoaringBitmap>(query.equal(property, value))
                                 .await
                                 .caused_by(trc::location!())?,
                         ));

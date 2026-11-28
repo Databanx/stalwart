@@ -15,7 +15,7 @@ The build is **slow and expensive to redo** — get the feature set right the fi
 
 > **History (2026-06-11):** mx1 used to be the build host (`~/stalwart-build`). The Oracle downsize to 2 vCPU / 8 GB wiped `~/stalwart-build` and `~/.cargo`/`~/.rustup`. The FDB client libs (7.4.6) are still installed on mx1, but do not rebuild the toolchain there — the build now lives in Docker on the workstation, which is faster and doesn't compete with production for CPU.
 
-**Production runs Stalwart 1.0 since 2026-10-27 05:57 UTC** (`v1.0.0-databanx-1`, after the `stalwart-migrate` cutover from 0.16.27) and **`v1.0.1-databanx-1` since 2026-10-29 17:04 UTC** (sha256 `92de7588…`), then **`v1.1.0-databanx-1` since 2026-11-12 00:49 UTC** (sha256 `10f956ff…f73a0fa`, 84,067,840 bytes; backup `stalwart.bak-v1.0.1-databanx-1-20261112-004908`). Confirm what is running before a bump (`/opt/stalwart-v1/bin/stalwart --version` and `sha256sum` against the tag message) instead of trusting this line:
+**Production runs Stalwart 1.0 since 2026-10-27 05:57 UTC** (`v1.0.0-databanx-1`, after the `stalwart-migrate` cutover from 0.16.27) and **`v1.0.1-databanx-1` since 2026-10-29 17:04 UTC** (sha256 `92de7588…`), then **`v1.1.0-databanx-1` since 2026-11-12 00:49 UTC** (sha256 `10f956ff…f73a0fa`, 84,067,840 bytes; backup `stalwart.bak-v1.0.1-databanx-1-20261112-004908`), then **`v1.2.1-databanx-1` since 2026-11-28 22:12 UTC** (native FDB client, sha256 `63c92ecb…11d9c0`, 86,034,136 bytes; backup `stalwart.bak-v1.1.0-databanx-1-20261128-221225`). Confirm what is running before a bump (`/opt/stalwart-v1/bin/stalwart --version` and `sha256sum` against the tag message) instead of trusting this line:
 
 - systemd unit `stalwart-v1`, binary `/opt/stalwart-v1/bin/stalwart` (`stalwart:stalwart`), bootstrap config `/etc/stalwart-v1/config.json` (data store only), plus the unit's env file. Everything else lives in the registry, stored in the FDB cluster `fdb-v1` (`/etc/foundationdb-v1/fdb.cluster`), and is read and changed over JMAP (`x:*` objects) or `stalwart-cli` ≥ 1.0.14.
 - The unit only starts while the marker `/etc/stalwart-v1/VIRADA-AUTORIZADA` exists (`ConditionPathExists`), and `ExecStartPre=/opt/stalwart-v1/bin/guard.sh stalwart.service` refuses to start while the 0.16 unit is active.
@@ -203,6 +203,18 @@ The bump after `v1.0.1-databanx-1` goes straight to v1.1.0, so the upgrade notes
 - **New permissions (1.2.0):** `sysMailRule*`, `sysBlockedSender*`, `sysSafeSender*`, `sysCalendarSettings*`, admin `sysExchangeGet`/`sysExchangeUpdate` (`Permission` 667–683). Same rule as before: **not** on the swap; `STALWART_UPDATE_ROLE_PERMISSIONS` once after the observation period, and it writes 643–683 in one go.
 - **WebUI 2.1.1.** The `.../releases/download/v2/webui.zip` asset already tracks 2.1.1 (checked 2026-11-28), so run `UpdateApps` after the swap; no URL change.
 - **Exchange** (EWS/MAPI/ActiveSync) is a default feature we leave out with `--no-default-features`.
+
+**Result of the v1.2.1-databanx-1 swap (2026-11-28 22:12:26 UTC).**
+- **Downtime and boot:** about 1.3 s between `stop` and `start`, 7 listeners 2 s later, `NRestarts=0`. The boot logged `store.foundationdb-cluster-opened` with `path = "/etc/foundationdb-v1/fdb.cluster"`, read from the legacy `clusterFile` in `config.json`, which was not rewritten. The only WARN was the usual `registry.build-warning` (DnsResolver); there was no ERROR and no `auth.error`.
+- **Traffic:** `auth.success` and `auth.failed` were both logged within minutes. The first inbound delivery was at 22:16:11 UTC (`message-ingest.ham`, a test from Gmail).
+- **WebUI:** `UpdateApps` logged `resource.application-updated` from the `v2` URL.
+- **Checked on `mx1` right before the swap:**
+  - the `config.json` keys;
+  - the unit's `.env` has only the backup `FDB_*` variables, none read by the client;
+  - 0 `x:OAuthGrant`;
+  - roles unchanged (User 235, Admin 641), so `STALWART_UPDATE_ROLE_PERMISSIONS` never ran, not on 1.1.0 either.
+- **Saved under `/opt/stalwart-v1/bkp-v1.2.1-swap-20261128-221206/`:** the `config.json` and the `x:Role/get` export.
+- **Still pending:** start once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` after the observation period (it ends the rollback to 1.1.0), then set `PRIOR_TAG` below to `v1.2.1-databanx-1` for the next bump.
 
 ## Review gate (required before the PR and before production)
 

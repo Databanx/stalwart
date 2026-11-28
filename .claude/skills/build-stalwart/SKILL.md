@@ -28,7 +28,7 @@ The upstream `default = ["rocks", "enterprise"]` in `crates/main/Cargo.toml` is 
 
 | Component | Backend | Feature |
 |---|---|---|
-| Data store + lookup + `directory.internal` | FoundationDB | `foundationdb` |
+| Data store + lookup + `directory.internal` | FoundationDB | `foundationdb` (native Rust client since 1.2.0; `foundationdb-c` is the `libfdb_c` fallback) |
 | Blob store | R2 (S3-compatible) | `s3` |
 | Coordinator + in-memory (`x:Coordinator`, `x:InMemoryStore`) | Redis | `redis` |
 | Search index | FoundationDB (`SearchStore` = Default) since the 1.0 cutover | — |
@@ -46,7 +46,7 @@ cargo build --release \
 
 (`JEMALLOC_SYS_WITH_LG_PAGE=16` must be in the environment — the builder image sets it; see below.)
 
-**Reference size**: the stripped aarch64 binary grows slowly with upstream (v0.16.8: ~63 MB; v0.16.20: 69.6 MB; v0.16.22: 70.1 MB; v0.16.23: 70.3 MB; v0.16.26: 70.4 MB; v0.16.27: 70.6 MB; v1.0.0: 82.5 MB, i.e. 82,494,656 bytes, an upstream jump with the same backends; v1.0.1: 82,430,080 bytes; v1.1.0: 84,067,840 bytes, +1.6 MB from the new `crypto` crate, encryption gateway and passkeys, same backend counts). Compare against the previous release's size in its tag message, not against a fixed number. A jump of several MB from one release to the next means someone re-added a backend — check the rustc invocation for `--cfg feature="rocks"` etc. The backend `strings` check below is the real test.
+**Reference size**: the stripped aarch64 binary grows slowly with upstream (v0.16.8: ~63 MB; v0.16.20: 69.6 MB; v0.16.22: 70.1 MB; v0.16.23: 70.3 MB; v0.16.26: 70.4 MB; v0.16.27: 70.6 MB; v1.0.0: 82.5 MB, i.e. 82,494,656 bytes, an upstream jump with the same backends; v1.0.1: 82,430,080 bytes; v1.1.0: 84,067,840 bytes, +1.6 MB from the new `crypto` crate, encryption gateway and passkeys, same backend counts; v1.2.1: 86,034,136 bytes, +2 MB mostly from the native FDB client crate `fdb`, FoundationDB string count 10). Compare against the previous release's size in its tag message, not against a fixed number. A jump of several MB from one release to the next means someone re-added a backend — check the rustc invocation for `--cfg feature="rocks"` etc. The backend `strings` check below is the real test.
 
 **Do not add `rocks`, `sqlite`, `postgres`, `mysql`, `nats`, `azure`, `zenoh`, or `kafka`** unless you have first verified the production config actually references that backend. Each one drags in a heavy dependency that bloats the binary and lengthens the build with zero runtime benefit. If a future config change adds a backend, update the feature list *and* this table — don't preemptively pad it.
 
@@ -54,7 +54,7 @@ cargo build --release \
 
 ## Docker build environment
 
-Image `stalwart-builder-arm64`: Ubuntu 24.04 (same glibc as the mx hosts) + FDB client 7.4.6 (same as the cluster) + rustup stable + `JEMALLOC_SYS_WITH_LG_PAGE=16` baked in (the Oracle ARM64 kernels use 16 KiB pages; without it jemalloc panics at **runtime**, not build time).
+Image `stalwart-builder-arm64`: Ubuntu 24.04 (same glibc as the mx hosts) + FDB client 7.4.6 (same as the cluster) + rustup stable + `JEMALLOC_SYS_WITH_LG_PAGE=16` baked in (the Oracle ARM64 kernels use 16 KiB pages; without it jemalloc panics at **runtime**, not build time). Since 1.2.0 the `foundationdb` feature is a native Rust client and the FDB client package is unused (harmless); it is only needed if you fall back to `foundationdb-c`.
 
 Stalwart 1.0 needs **rustc ≥ 1.98**. The image was recreated on 2026-10-27 (`sha256:aa09b143…`, rustc 1.99.1) after the previous one vanished from OrbStack; an image older than that may carry a stable toolchain that is too old — check `rustc --version` inside it before a long build.
 
@@ -109,7 +109,7 @@ The `bash -x` wrapper echoes the cargo command into the build log, so the review
 
 The named volumes (`stalwart-cargo-registry`, `stalwart-cargo-git`, `stalwart-target`) keep the cargo cache off the slow macOS bind mount and survive OrbStack restarts. Build time: ~13 min cold on 0.16, 15m39s cold on 1.0.0, a few minutes warm. Do not `docker volume rm` them casually.
 
-Extract the binary and smoke-test it **inside the container** (it links `libfdb_c.so`, so it won't run on macOS):
+Extract the binary and smoke-test it **inside the container** (it is a Linux aarch64 ELF; up to 1.1.0 it also linked `libfdb_c.so`, since 1.2.0 `ldd` must show no `libfdb_c`):
 
 ```
 docker run --rm -v stalwart-target:/target -v /tmp/stalwart-out:/out \
@@ -157,11 +157,11 @@ This flow covers 1.x point releases (and, as history, 0.16.x). The 0.16 → 1.0 
 
 1. `git fetch upstream --tags` and compare with the fork's latest `vX.Y.Z-databanx-N` tag. Read the new `CHANGELOG.md` entries and check which ones touch our backends (FoundationDB, Redis, S3, the FDB search store, OIDC) — that is the case for bumping.
 2. `git checkout -b update/vX.Y.Z vX.Y.Z` (the upstream tag).
-3. Cherry-pick the fork commits from the previous release, oldest first. List them in two parts: the bump branch itself (`git log --reverse --no-merges --oneline vPREV..vPREV-databanx-1`), then whatever landed on `main` after it (`git log --reverse --no-merges --ancestry-path --oneline vPREV-databanx-1..origin/main`). Do **not** use `upstream..origin/main`, which also lists every stale copy from older bumps (and, since the 1.0 merge, every 0.16 patch), and do not use `--first-parent` from a later `-databanx-N` tag: when that release was cut from a branch off `main` (v0.16.26-databanx-2), first-parent walks `main`'s own history and lists stale copies too. The hashes change on every bump (they are cherry-picks), so identify the commits by subject; the hashes below are the ones on `update/v1.1.0`. As of v1.1.0 (10 commits) they are:
+3. Cherry-pick the fork commits from the previous release, oldest first. List them in two parts: the bump branch itself (`git log --reverse --no-merges --oneline vPREV..vPREV-databanx-1`), then whatever landed on `main` after it (`git log --reverse --no-merges --ancestry-path --oneline vPREV-databanx-1..origin/main`). Do **not** use `upstream..origin/main`, which also lists every stale copy from older bumps (and, since the 1.0 merge, every 0.16 patch), and do not use `--first-parent` from a later `-databanx-N` tag: when that release was cut from a branch off `main` (v0.16.26-databanx-2), first-parent walks `main`'s own history and lists stale copies too. The hashes change on every bump (they are cherry-picks), so identify the commits by subject; the hashes below are the ones on `update/v1.1.0`. As of v1.1.0 (10 commits) they were the list below; on v1.2.1 the OIDC commit was retired (see its entry) and the `allowed-pr-authors.txt` removal was folded into the workflows commit while resolving its conflict:
    - `c74772233 ci: remove os workflows do upstream na v1.0.0` — conflicts whenever upstream touches `.github/` (v1.1.0: modify/delete on `workflows/ci.yml`). Resolution: `git rm` every upstream workflow (1.0 has no `tests/`, so `test.yml` goes too) and keep the fork's `dependabot.yml` (cargo only), then `git -c core.editor=true cherry-pick --continue`.
    - `90ccaed96 ci: remove .github/allowed-pr-authors.txt do upstream na v1.0.1` — a commit of its own since v1.0.1-databanx-1, because the workflows commit does not remove that file. It comes last in the list; after the cherry-picks, `git ls-tree -r --name-only HEAD .github` must show only the templates, `README.md` and `dependabot.yml`.
    - `e0b35ee0e docs: traz a skill build-stalwart e docs/databanx do main para a v1.0.0` + `786fa7b05 docs: traz o .github/README.md citado pelo dependabot do fork` + `3ce3ac17f docs: update build-stalwart skill for the 1.0 production`, plus the docs-only commits made on `main` after the previous tag, so the branch carries the current skill.
-   - `0f2434371 fix: count OIDC password attempts towards fail2ban` (rewritten for 1.0: `Basic` against an external OIDC directory now emits `AuthEvent::Failed` with `AccountName`; two unit tests in the same crate, run with `cargo test -p directory basic_credentials`). Still needed on v1.1.0: upstream `authenticate` returns `AuthEvent::Error` for every credential type.
+   - `0f2434371 fix: count OIDC password attempts towards fail2ban` (rewritten for 1.0: `Basic` against an external OIDC directory now emits `AuthEvent::Failed` with `AccountName`; two unit tests in the same crate, run with `cargo test -p directory basic_credentials`). Was needed up to v1.1.0. **Retired on v1.2.1**: upstream `OpenIdDirectory::authenticate` now returns `AuthEvent::Failed` (CHANGELOG 1.2.1, "Auth"), and `Server::auth_failure` counts it with the request's username, so the auto-ban works the same; the only loss is `AccountName` on that error's log line. Do not bring it back.
    - `662a52044`, `757c8b520`, `0fb082399`, `47233f47e` — SearchSnippet/get fetches blobs concurrently (`crates/jmap/src/email/snippet.rs`): up to `SNIPPET_BLOB_CONCURRENCY` = 8 in flight, sized per batch as `SNIPPET_PARALLEL_MAX_BYTES` (16 MiB) / largest message, clamped to 1–8, because 1.0 reserves read memory per download. **Constants, no registry property**, so there is no discriminant to collide anymore.
 
    Use `git -c commit.gpgsign=false cherry-pick ...`. Not ported to 1.0, don't bring them back: the `receivedAt` sort fixes (PR #25; 1.0 sorts from the message cache), the `SnippetConcurrency` property and its discriminant moves, `fix: correct total count with collapseThreads` (upstream fixed it in v0.16.12) and the rust-s3 pin (upstream moved to rust-s3 0.38.0 in v0.16.26).
@@ -195,6 +195,14 @@ The bump after `v1.0.1-databanx-1` goes straight to v1.1.0, so the upgrade notes
 **Result of the v1.1.0-databanx-1 swap (2026-11-12 00:49:10 UTC).** About 1 s between `stop` and `start`, 7 listeners 3 s later. The boot logged the usual single `registry.build-warning` (DnsResolver) and no ERROR or `auth.error`; in the first 21 minutes mail was sent and received (also tested by hand from the webmail) and the queue kept draining. Checked on `mx1` right before the swap: 0 `x:OAuthGrant`, one `x:OAuthClient` (`localdrive-sync`, `firstParty: false`), no account with encryption at rest, compression `lz4`; the four roles were identical before and after. Webmail sign-in through the external OIDC provider creates no grant, so the grant count stayed at 0 after the swap. **Still pending:** start once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` after the observation period (it ends the rollback to 1.0.1), then set `PRIOR_TAG` below to `v1.1.0-databanx-1` for the next bump.
 
 **A "high" outbound queue around 00:00–03:00 UTC is the daily DMARC aggregate report batch, not a delivery problem.** Stalwart queues 30–80 reports at midnight UTC (queue `report`, return path at `databanx.com.br`, received from `127.0.0.1`, status `Scheduled`, `retryCount` 0) and spreads their delivery over the next three hours. Before blaming a swap, list `x:QueuedMessage` and group by `queueName` and recipient status; user mail stuck in the queue shows as `TemporaryFailure` with a `retryCount` above 0. The queue lives in FoundationDB and survives the restart.
+
+### Deploy notes for v1.1.1 → v1.2.1 (from the upstream CHANGELOG, read on 2026-11-28)
+
+- **Native FoundationDB client.** The `foundationdb` feature now builds the Rust client in `crates/fdb` (no `libfdb_c`, protocol `Negotiate`, FDB 7.1–8.0). The review gate checked that the key/value layout matches the `foundationdb_c` backend (chunking, blobs, counters) and ran a Docker test against FDB 7.4.6: data written by 1.0.1 (C client) read by 1.2.1 and back, identical hashes. Fallback if it misbehaves: rebuild with `foundationdb-c` instead of `foundationdb`.
+- **`config.json` format.** The 1.2 schema replaced `clusterFile` with `cluster: {File: {path}}` plus `tls` and `protocol`. `parse_data_store` (`crates/store/src/registry/local.rs`) still accepts the old `clusterFile` and does not rewrite the file. Before the swap: `jq . /etc/stalwart-v1/config.json` must show `clusterFile` = `/etc/foundationdb-v1/fdb.cluster`, and back the file up next to the binary backup. The native client ignores `FDB_CLUSTER_FILE` and `FDB_NETWORK_OPTION_*`, so without `clusterFile` it would fall back to `/etc/foundationdb/fdb.cluster` (the stopped 0.16 cluster). Without a reachable FDB the boot now fails after ~10 s (`Restart=on-failure` covers it).
+- **New permissions (1.2.0):** `sysMailRule*`, `sysBlockedSender*`, `sysSafeSender*`, `sysCalendarSettings*`, admin `sysExchangeGet`/`sysExchangeUpdate` (`Permission` 667–683). Same rule as before: **not** on the swap; `STALWART_UPDATE_ROLE_PERMISSIONS` once after the observation period, and it writes 643–683 in one go.
+- **WebUI 2.1.1.** The `.../releases/download/v2/webui.zip` asset already tracks 2.1.1 (checked 2026-11-28), so run `UpdateApps` after the swap; no URL change.
+- **Exchange** (EWS/MAPI/ActiveSync) is a default feature we leave out with `--no-default-features`.
 
 ## Review gate (required before the PR and before production)
 
@@ -244,7 +252,7 @@ With a single host, the swap takes e-mail down (SMTP/IMAP/JMAP) for the seconds 
 ```
 # Run on mx1.
 TS=$(date +%Y%m%d-%H%M%S)
-PRIOR_TAG=v1.0.1-databanx-1   # whatever version you're replacing
+PRIOR_TAG=v1.1.0-databanx-1   # whatever version you're replacing
 BIN=/opt/stalwart-v1/bin/stalwart
 
 sudo cp -p $BIN $BIN.bak-${PRIOR_TAG}-${TS}
@@ -299,6 +307,12 @@ sudo systemctl start stalwart-v1
 - **OAuth clients with the `urn:stalwart:oauth:scope:*` scopes, and passkeys.** Remove them.
 - **`zstd` blob compression or blob encryption keys.** Changing the setting back is not enough: 1.0.1 returns the raw bytes of such a blob without an error (corrupted mail). Run `BlobRecode` back to lz4 / unencrypted first.
 - **Encryption at rest enabled by a user on 1.1.0** (`EncryptionAtRest::Enabled`) makes that Account unreadable on 1.0.1; in general, any object saved with an enum value added after 1.0.1.
+
+**From 1.2.1 back to 1.1.0** (enums compared by the v1.2.1 review gate: only additions, schema version still 7, the 1.2.1 boot writes nothing new). Before swapping back, while still on 1.2.1:
+
+- Remove `Permission` ids 667–683 (643–683 if `STALWART_UPDATE_ROLE_PERMISSIONS` ran on 1.2.1) from the roles, or restore the exported roles.
+- Destroy any object of the new types: `x:MailRule`, `x:BlockedSender`, `x:SafeSender`, `x:CalendarSettings`, `x:Exchange` (`ObjectType` 125–129), accounts of type `Resource` (`AccountType` 2), and `DnsRecordType::Dkim2Policy` (12) in `publishRecords`.
+- Restore the backed-up `/etc/stalwart-v1/config.json` if it changed: any `x:DataStore/set` (WebUI Data store page) rewrites it in the new format without `clusterFile`, and 1.1.0 would then open the default `/etc/foundationdb/fdb.cluster`, the stopped 0.16 cluster. Do not edit the DataStore while a rollback is still possible.
 
 The 1.1.0 boot itself writes nothing 1.0.1 cannot read (no migration, no new singleton; roles are only touched with the variable set). At every bump, compare the enums in `crates/registry/src/schema/enums.rs` between the two tags before promising a rollback.
 

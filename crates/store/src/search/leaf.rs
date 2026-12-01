@@ -15,13 +15,15 @@ use roaring::RoaringBitmap;
 use std::{borrow::Cow, cmp::Ordering, mem, ops::Range};
 use utils::cheeky_hash::{CheekyHash, CheekyHashSet};
 
+pub(crate) const GROUP_SIZE: usize = 8;
+
 pub(crate) type Probe = (u8, CheekyHash);
 
 pub(crate) enum Leaf {
     Empty,
     Groups {
         field: u8,
-        groups: Vec<[Option<CheekyHash>; 4]>,
+        groups: Vec<[Option<CheekyHash>; GROUP_SIZE]>,
     },
     Terms {
         field: u8,
@@ -60,7 +62,7 @@ impl Leaf {
                 match op {
                     TextMatch::Standard => {
                         let stemmed = !matches!(language, Language::None | Language::Unknown);
-                        let mut groups: Vec<[Option<CheekyHash>; 4]> = Vec::new();
+                        let mut groups: Vec<[Option<CheekyHash>; GROUP_SIZE]> = Vec::new();
                         let mut distinct = DistinctTerms::default();
                         let mut buf = String::new();
                         tokenize(value, *language, |token| {
@@ -68,12 +70,27 @@ impl Leaf {
                             if !distinct.is_new(word) {
                                 return true;
                             }
-                            let mut group = [Some(word), None, None, None];
+                            let mut group = [None; GROUP_SIZE];
+                            group[0] = Some(word);
                             if stemmed {
                                 group[1] = Some(stem_term(&token.word, &mut buf));
                                 if let Some(stem) = &token.stem {
                                     group[2] = Some(CheekyHash::new(stem.as_bytes()));
                                     group[3] = Some(stem_term(stem, &mut buf));
+                                }
+                            }
+                            if let Some(stem) = &token.reaccented_stem {
+                                group[6] = Some(CheekyHash::new(stem.as_bytes()));
+                                group[7] = Some(stem_term(stem, &mut buf));
+                            }
+                            if let Some(folded) = &token.folded {
+                                group[4] = Some(CheekyHash::new(folded.as_bytes()));
+                                if stemmed {
+                                    group[5] = Some(stem_term(folded, &mut buf));
+                                    if let Some(stem) = &token.folded_stem {
+                                        group[6] = Some(CheekyHash::new(stem.as_bytes()));
+                                        group[7] = Some(stem_term(stem, &mut buf));
+                                    }
                                 }
                             }
                             groups.push(group);
@@ -331,3 +348,250 @@ pub(crate) fn is_leaf(filter: &SearchFilter) -> bool {
 #[rustfmt::skip]
 #[path = "../../../../../stalwart-tests/unit/store/src/search/leaf/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod accent_tests {
+    use super::*;
+    use crate::search::{
+        EmailSearchField, IndexDocument, SearchIndex, TextMatch, term::AccountIndexer,
+    };
+
+    const FIELD: SearchField = SearchField::Email(EmailSearchField::Body);
+
+    fn index(text: &str, language: Language) -> crate::search::term::Document {
+        let mut doc = IndexDocument::new(SearchIndex::Email);
+        doc.index_text(FIELD, text, language);
+        AccountIndexer::default().index_document(doc, 1)
+    }
+
+    fn matches(text: &str, query: &str, op: TextMatch, language: Language) -> bool {
+        let document = index(text, language);
+        let filter = SearchFilter::Text {
+            field: FIELD,
+            op,
+            value: query.to_string(),
+            language,
+        };
+        match Leaf::plan(&filter) {
+            Leaf::Groups { groups, .. } => groups.iter().all(|group| {
+                group
+                    .iter()
+                    .flatten()
+                    .any(|term| document.terms.contains_key(term))
+            }),
+            Leaf::Terms { terms, .. } => terms.iter().all(|term| document.terms.contains_key(term)),
+            Leaf::Phrase { words, .. } => {
+                words.iter().all(|term| document.terms.contains_key(term))
+            }
+            Leaf::Prefix { prefix, .. } => document
+                .terms
+                .keys()
+                .any(|term| term.as_key().starts_with(&prefix)),
+            _ => false,
+        }
+    }
+
+    const PT: Language = Language::Portuguese;
+
+    #[test]
+    fn query_without_accent_finds_accented_document() {
+        for (doc, query) in [
+            ("contrato de locação", "locacao"),
+            ("prestação de serviço", "servico"),
+            ("contrato de locação", "locação"),
+            ("nota fiscal", "fiscal"),
+            ("AÇÃO", "acao"),
+        ] {
+            assert!(
+                matches(doc, query, TextMatch::Standard, PT),
+                "{doc} / {query}"
+            );
+        }
+    }
+
+    #[test]
+    fn query_with_accent_finds_unaccented_document() {
+        assert!(matches(
+            "contrato de locacao",
+            "locação",
+            TextMatch::Standard,
+            PT
+        ));
+        assert!(matches(
+            "servico prestado",
+            "serviço",
+            TextMatch::Standard,
+            PT
+        ));
+    }
+
+    #[test]
+    fn unrelated_words_still_do_not_match() {
+        assert!(!matches(
+            "contrato de locação",
+            "servico",
+            TextMatch::Standard,
+            PT
+        ));
+        assert!(!matches(
+            "contrato de locação",
+            "locais",
+            TextMatch::Standard,
+            PT
+        ));
+    }
+
+    #[test]
+    fn stem_is_preserved() {
+        // Plural/singular still match through the Portuguese stemmer.
+        assert!(matches(
+            "vários serviços",
+            "serviço",
+            TextMatch::Standard,
+            PT
+        ));
+        assert!(matches(
+            "vários serviços",
+            "servicos",
+            TextMatch::Standard,
+            PT
+        ));
+        assert!(matches("o serviço", "serviços", TextMatch::Standard, PT));
+    }
+
+    #[test]
+    fn every_word_of_the_query_must_match() {
+        assert!(matches(
+            "locação de imóvel",
+            "locacao imovel",
+            TextMatch::Standard,
+            PT
+        ));
+        assert!(!matches(
+            "locação de carro",
+            "locacao imovel",
+            TextMatch::Standard,
+            PT
+        ));
+    }
+
+    #[test]
+    fn unknown_language_also_folds() {
+        assert!(matches(
+            "locação",
+            "locacao",
+            TextMatch::Standard,
+            Language::Unknown
+        ));
+    }
+
+    #[test]
+    fn prefix_without_accent_matches_folded_term() {
+        assert!(matches("locação", "loca", TextMatch::Prefix, PT));
+        assert!(matches("locação", "locac", TextMatch::Prefix, PT));
+        assert!(matches("locação", "locaç", TextMatch::Prefix, PT));
+    }
+
+    #[test]
+    fn accent_matrix() {
+        // Documento acentuado x consulta sem acento, e vice-versa, nas formas
+        // singular/plural. O stem do documento é calculado sobre a palavra
+        // original (regras de -ção/-ções intactas); a variante sem acento e o
+        // stem dela entram como termos extras.
+        let cases = [
+            ("locação", "locacao", true),
+            ("locação", "locação", true),
+            ("locação", "locacoes", false),
+            ("locações", "locacoes", true),
+            ("locações", "locações", true),
+            ("locações", "locação", false), // stemmer pt: -ção e -ções não se unem (já era assim)
+            ("locações", "locacao", false),
+            ("locação", "locações", false), // idem
+            ("serviço", "servico", true),
+            ("serviços", "servico", true),
+            ("serviço", "servicos", true),
+            ("serviços", "servicos", true),
+            ("servico", "serviço", true),
+            ("servicos", "serviço", true),
+        ];
+        let mut failures = Vec::new();
+        for (doc, query, expected) in cases {
+            let got = matches(doc, query, TextMatch::Standard, PT);
+            println!("doc={doc} query={query} -> {got}");
+            if got != expected {
+                failures.push((doc, query, got));
+            }
+        }
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    fn exact_keeps_working_with_accents() {
+        // Phrase positions are recorded for the original words only, so a
+        // quoted phrase still has to be typed with the document's accents.
+        // A single exact word additionally finds the folded term.
+        assert!(matches("nota de locação", "locação", TextMatch::Exact, PT));
+        assert!(matches(
+            "nota de locação",
+            "nota de locação",
+            TextMatch::Exact,
+            PT
+        ));
+        assert!(matches("nota de locação", "locacao", TextMatch::Exact, PT));
+        assert!(!matches("nota de locação", "servico", TextMatch::Exact, PT));
+    }
+
+    #[test]
+    fn unaccented_cao_endings_keep_plural_and_singular() {
+        for (doc, query) in [
+            ("informações", "informacao"),
+            ("informação", "informacoes"),
+            ("comunicações", "comunicacao"),
+            ("operações", "operacao"),
+            ("notificações", "notificacao"),
+        ] {
+            assert!(
+                matches(doc, query, TextMatch::Standard, PT),
+                "{doc} / {query}"
+            );
+        }
+    }
+
+    #[test]
+    fn names_without_language_ignore_accents() {
+        let none = Language::None;
+        assert!(matches("João Silva", "joao", TextMatch::Standard, none));
+        assert!(matches("joao silva", "joão", TextMatch::Standard, none));
+        assert!(!matches("João Silva", "maria", TextMatch::Standard, none));
+    }
+
+    #[test]
+    fn phrase_positions_stay_accent_sensitive() {
+        let document = index("nota de locação", PT);
+        let bytes = document.encode().into_document();
+        let mut scratch = Vec::new();
+        let plain = crate::search::codec::read_document(&bytes, &mut scratch).unwrap();
+        let phrase = |query: &str| {
+            let filter = SearchFilter::Text {
+                field: FIELD,
+                op: TextMatch::Exact,
+                value: query.to_string(),
+                language: PT,
+            };
+            let Leaf::Phrase { words, .. } = Leaf::plan(&filter) else {
+                panic!("not a phrase")
+            };
+            crate::search::term::matches_phrase(
+                plain,
+                FIELD.u8_id(),
+                &words,
+                &mut Vec::new(),
+                &mut Vec::new(),
+            )
+            .unwrap()
+        };
+        assert!(phrase("nota de locação"));
+        assert!(!phrase("nota de locacao"));
+        assert!(!phrase("de nota locação"));
+    }
+}

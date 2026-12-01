@@ -164,6 +164,28 @@ impl AccountIndexer {
                             }
                         }
                     }
+                    // Variant without diacritics ("locacao" for "locação"), so
+                    // that searches typed without accents find the document.
+                    if let Some(folded) = token.folded {
+                        let term = CheekyHash::new(folded.as_bytes());
+                        match document.add_term(term, field_id, false) {
+                            TermAdmission::Rejected => return false,
+                            TermAdmission::Repeated => {}
+                            TermAdmission::FirstInField => {
+                                self.add_term(document_id, term, field_id);
+                            }
+                        }
+                        if let Some(stem) = token.folded_stem {
+                            let term = stem_term(&stem, buf);
+                            match document.add_term(term, field_id, false) {
+                                TermAdmission::Rejected => return false,
+                                TermAdmission::Repeated => {}
+                                TermAdmission::FirstInField => {
+                                    self.add_term(document_id, term, field_id);
+                                }
+                            }
+                        }
+                    }
                     true
                 });
             }

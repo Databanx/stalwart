@@ -161,6 +161,14 @@ impl SearchStore {
         }
     }
 
+    /// Whether a phrase search can be answered window by window. The internal index checks
+    /// a window of documents without reading the rest of the account (see
+    /// `Store::query_account_candidates`), but a phrase is the only filter that makes this
+    /// worthwhile: the words of any other filter are looked up in one pass over the index.
+    pub fn supports_windowed_phrases(&self) -> bool {
+        self.internal_fts().is_some()
+    }
+
     pub fn supports_candidate_filter(&self) -> bool {
         match self {
             #[cfg(feature = "postgres")]
@@ -189,6 +197,20 @@ impl SearchStore {
         candidates: &[u32],
     ) -> trc::Result<RoaringBitmap> {
         debug_assert!(candidates.len() <= MAX_FILTER_CANDIDATES);
+
+        if let Some(store) = self.internal_fts() {
+            #[cfg(stalwart_tests)]
+            crate::dispatch::StoreOps::count_search_query();
+
+            return store
+                .query_account_candidates(SearchQuery {
+                    index: query.index,
+                    filters: query.filters.clone(),
+                    comparators: Vec::new(),
+                    mask: candidates.iter().copied().collect(),
+                })
+                .await;
+        }
 
         if self.supports_candidate_filter() && has_external_filters_only(&query.filters) {
             #[cfg(stalwart_tests)]

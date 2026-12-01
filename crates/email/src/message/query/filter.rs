@@ -15,7 +15,7 @@ use nlp::language::Language;
 use std::ops::RangeInclusive;
 use store::{
     roaring::RoaringBitmap,
-    search::{EmailSearchField, KeyValueMatch, SearchFilter},
+    search::{EmailSearchField, KeyValueMatch, SearchFilter, TextMatch},
 };
 use types::keyword::{HASATTACHMENT, HASNOATTACHMENT, Keyword};
 
@@ -309,6 +309,11 @@ impl QueryFilter {
         filters
     }
 
+    /// Whether the text filters hold a quoted phrase of more than one word.
+    pub fn has_phrase(&self) -> bool {
+        self.text.iter().chain(&self.residual).any(is_phrase)
+    }
+
     pub fn take_text(&mut self) -> Option<Vec<SearchFilter>> {
         if self.text.is_empty() {
             return None;
@@ -351,6 +356,14 @@ impl QueryFilter {
         }
         Some(text)
     }
+}
+
+fn is_phrase(filter: &SearchFilter) -> bool {
+    matches!(
+        filter,
+        SearchFilter::Text { op: TextMatch::Exact, value, .. }
+            if value.trim().chars().any(|ch| !ch.is_alphanumeric())
+    )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -645,5 +658,25 @@ pub fn push_condition(
         MailCondition::InThread(thread_id) => filters.push(SearchFilter::is_in_set(
             RoaringBitmap::from_iter(cache.in_thread(thread_id).map(|item| item.document_id())),
         )),
+    }
+}
+
+#[cfg(test)]
+mod phrase_tests {
+    use super::is_phrase;
+    use nlp::language::Language;
+    use store::search::{EmailSearchField, SearchFilter};
+
+    fn text(value: &str) -> SearchFilter {
+        SearchFilter::has_text(EmailSearchField::Body, value, Language::None)
+    }
+
+    #[test]
+    fn only_quoted_multiword_text_is_a_phrase() {
+        assert!(is_phrase(&text("\"nota fiscal\"")));
+        assert!(is_phrase(&text("'contrato de aluguel'")));
+        assert!(!is_phrase(&text("nota fiscal")));
+        assert!(!is_phrase(&text("\"nota\"")));
+        assert!(!is_phrase(&text("nota*")));
     }
 }

@@ -35,6 +35,8 @@ pub enum AttendeeSearch<'x> {
 struct QueryWord {
     word: String,
     stem: Option<String>,
+    /// Spellings without diacritics (and their stems), so that matching ignores accents.
+    variants: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -86,6 +88,7 @@ impl InstanceTextFilter {
             TextMatch::Prefix => vec![QueryWord {
                 word: value.to_lowercase(),
                 stem: None,
+                variants: Vec::new(),
             }],
             TextMatch::Standard | TextMatch::Exact => {
                 let mut words = Vec::new();
@@ -93,6 +96,10 @@ impl InstanceTextFilter {
                     words.push(QueryWord {
                         word: token.word.into_owned(),
                         stem: token.stem.map(Cow::into_owned),
+                        variants: [token.folded, token.folded_stem, token.reaccented_stem]
+                            .into_iter()
+                            .flatten()
+                            .collect(),
                     });
                     true
                 });
@@ -201,6 +208,13 @@ impl<'a> ComponentTokens<'a, '_> {
                 if let Some(stem) = token.stem {
                     tokens.stemmed.insert(stem);
                 }
+                if let Some(folded) = token.folded {
+                    tokens.stemmed.insert(Cow::Owned(folded.clone()));
+                    tokens.words.insert(Cow::Owned(folded));
+                }
+                if let Some(stem) = token.folded_stem {
+                    tokens.stemmed.insert(Cow::Owned(stem));
+                }
                 tokens.stemmed.insert(token.word.clone());
                 tokens.words.insert(token.word);
                 true
@@ -260,8 +274,16 @@ impl QueryWord {
                     .stem
                     .as_deref()
                     .is_some_and(|stem| tokens.stemmed.contains(stem))
+                || self
+                    .variants
+                    .iter()
+                    .any(|variant| tokens.stemmed.contains(variant.as_str()))
         } else {
             tokens.words.contains(self.word.as_str())
+                || self
+                    .variants
+                    .iter()
+                    .any(|variant| tokens.words.contains(variant.as_str()))
         }
     }
 }

@@ -5,5 +5,6 @@
  */
 
 pub mod classifier;
+pub mod fold;
 pub mod language;
 pub mod tokenizers;

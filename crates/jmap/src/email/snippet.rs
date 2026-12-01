@@ -23,7 +23,7 @@ use email::{
         metadata::{PartKind, PartSource},
     },
 };
-use futures_util::StreamExt;
+use futures_util::stream::{FuturesOrdered, StreamExt};
 use jmap_proto::{
     method::{
         query::Filter,
@@ -48,13 +48,24 @@ use utils::cheeky_hash::{CheekyHash, CheekyHashSet};
 /// latency, so fetching the blobs one by one makes large result pages slow.
 const SNIPPET_BLOB_CONCURRENCY: usize = 8;
 
-/// Upper bound for the message bytes in flight at once. Each download reserves read
-/// memory for the message (twice its size with LZ4), so eight large messages in
-/// flight could exceed the memory budget and fail the request (and concurrent
-/// reads) with a retry-later error. The concurrency of a batch is this bound
-/// divided by its largest message, between 1 (sequential, as upstream) and
-/// SNIPPET_BLOB_CONCURRENCY.
+/// Budget of message bytes in flight at once. Each download reserves read memory for
+/// the message (twice its size with LZ4), so many large messages in flight could exceed
+/// the memory budget and fail the request (and concurrent reads) with a retry-later
+/// error. A message is admitted while the bytes of the ones already downloading plus its
+/// own fit in this budget (a message larger than the budget downloads alone), up to
+/// SNIPPET_BLOB_CONCURRENCY at once. One large message therefore delays only the
+/// messages that would not fit beside it, not the whole page.
 const SNIPPET_PARALLEL_MAX_BYTES: u64 = 16 * 1024 * 1024;
+
+/// Largest message a snippet is built from. Blobs are stored compressed, so the whole
+/// object has to be downloaded to read any part of it, and a message this large is
+/// mostly attachments: past this size the snippet carries only the subject match (which
+/// comes from the metadata) and no preview, instead of spending seconds downloading
+/// it. At the 50-100 MB/s a single object-store request sustains, 8 MiB is about
+/// 0.1-0.2 s, so everything under the cap stays well inside the time a result page
+/// can wait; messages above it are rare and the webmail shows its normal preview for
+/// them.
+const SNIPPET_MAX_MESSAGE_BYTES: u64 = 8 * 1024 * 1024;
 
 /// A requested id after the metadata pass, in request order.
 enum SnippetEntry {
@@ -75,6 +86,49 @@ enum SnippetDownload {
         blob_hash: BlobHash,
         blob: trc::Result<Option<FetchedBlob>>,
     },
+}
+
+impl SnippetEntry {
+    /// Bytes this entry reserves in the download budget.
+    fn cost(&self) -> u64 {
+        match self {
+            SnippetEntry::Fetch { size, .. } => (*size).min(SNIPPET_PARALLEL_MAX_BYTES),
+            _ => 0,
+        }
+    }
+}
+
+/// Whether another download of `cost` bytes may start beside `count` downloads that
+/// reserve `in_flight` bytes. The first one always starts.
+fn admits(count: usize, in_flight: u64, cost: u64) -> bool {
+    count == 0
+        || (count < SNIPPET_BLOB_CONCURRENCY && in_flight + cost <= SNIPPET_PARALLEL_MAX_BYTES)
+}
+
+async fn download_snippet(
+    server: &Server,
+    entry: SnippetEntry,
+    cost: u64,
+) -> (SnippetDownload, u64) {
+    let download = match entry {
+        SnippetEntry::Fetch {
+            snippet,
+            blob_hash,
+            size,
+        } => {
+            let blob = server
+                .fetch_blob(&blob_hash, 0..usize::MAX, Some(size))
+                .await;
+            SnippetDownload::Fetched {
+                snippet,
+                blob_hash,
+                blob,
+            }
+        }
+        SnippetEntry::Done(snippet) => SnippetDownload::Done(snippet),
+        SnippetEntry::NotFound(id) => SnippetDownload::NotFound(id),
+    };
+    (download, cost)
 }
 
 pub trait EmailSearchSnippet: Sync + Send {
@@ -257,6 +311,11 @@ impl EmailSearchSnippet for Server {
                         snippet.subject = subject.into();
                     }
 
+                    if metadata.size() as u64 > SNIPPET_MAX_MESSAGE_BYTES {
+                        entries.push(SnippetEntry::Done(snippet));
+                        continue;
+                    }
+
                     entries.push(SnippetEntry::Fetch {
                         snippet,
                         blob_hash: metadata.blob_hash(),
@@ -264,48 +323,28 @@ impl EmailSearchSnippet for Server {
                     });
                 }
 
-                // Second pass: download the blobs with bounded concurrency. `buffered`
-                // yields results in request order, so the response order (and the
-                // order of `notFound`) is the same as with sequential downloads, and
-                // at most `concurrency` blobs are in flight (plus the one being
-                // processed), so the bytes in flight stay under
-                // SNIPPET_PARALLEL_MAX_BYTES unless a single message is larger, in
-                // which case it downloads alone, as upstream does.
-                let largest = entries
-                    .iter()
-                    .filter_map(|entry| match entry {
-                        SnippetEntry::Fetch { size, .. } => Some(*size),
-                        _ => None,
-                    })
-                    .max()
-                    .unwrap_or(0)
-                    .max(1);
-                let concurrency = usize::try_from(SNIPPET_PARALLEL_MAX_BYTES / largest)
-                    .unwrap_or(SNIPPET_BLOB_CONCURRENCY)
-                    .clamp(1, SNIPPET_BLOB_CONCURRENCY);
-                let mut downloads = futures_util::stream::iter(entries)
-                    .map(|entry| async move {
-                        match entry {
-                            SnippetEntry::Fetch {
-                                snippet,
-                                blob_hash,
-                                size,
-                            } => {
-                                let blob =
-                                    self.fetch_blob(&blob_hash, 0..usize::MAX, Some(size)).await;
-                                SnippetDownload::Fetched {
-                                    snippet,
-                                    blob_hash,
-                                    blob,
-                                }
-                            }
-                            SnippetEntry::Done(snippet) => SnippetDownload::Done(snippet),
-                            SnippetEntry::NotFound(id) => SnippetDownload::NotFound(id),
+                // Second pass: download the blobs, in request order (so the response
+                // order, and the order of `notFound`, is the same as with sequential
+                // downloads), admitting a blob while it fits the byte budget.
+                let mut pending = entries.into_iter().peekable();
+                let mut downloads = FuturesOrdered::new();
+                let mut in_flight = 0u64;
+                loop {
+                    while let Some(entry) = pending.peek() {
+                        let cost = entry.cost();
+                        if !admits(downloads.len(), in_flight, cost) {
+                            break;
                         }
-                    })
-                    .buffered(concurrency);
-
-                while let Some(download) = downloads.next().await {
+                        let Some(entry) = pending.next() else {
+                            break;
+                        };
+                        in_flight += cost;
+                        downloads.push_back(download_snippet(self, entry, cost));
+                    }
+                    let Some((download, cost)) = downloads.next().await else {
+                        break;
+                    };
+                    in_flight -= cost;
                     let (mut snippet, blob_hash, blob) = match download {
                         SnippetDownload::Done(snippet) => {
                             response.list.push(snippet);
@@ -382,7 +421,6 @@ impl EmailSearchSnippet for Server {
 
                     response.list.push(snippet);
                 }
-                drop(downloads);
 
                 if !batch.next_round() {
                     break;
@@ -403,4 +441,38 @@ fn too_many_terms() -> trc::Error {
     trc::LimitEvent::SizeRequest
         .into_err()
         .details("Too many search terms in one query")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIB: u64 = 1024 * 1024;
+
+    #[test]
+    fn one_large_message_does_not_serialize_the_page() {
+        // 24 small messages and one of 16 MiB: the small ones fill the concurrency
+        // limit, and the large one starts alone once they are done.
+        assert!(admits(0, 0, 16 * MIB));
+        assert!(admits(7, 7 * 30 * 1024, 30 * 1024));
+        assert!(!admits(SNIPPET_BLOB_CONCURRENCY, 0, 1));
+        assert!(!admits(3, 90 * 1024, 16 * MIB));
+        assert!(!admits(1, 16 * MIB, 1));
+        assert!(admits(2, 2 * MIB, 8 * MIB));
+    }
+
+    #[test]
+    fn oversized_messages_cost_at_most_the_budget() {
+        let entry = |size| SnippetEntry::Fetch {
+            snippet: SearchSnippet {
+                email_id: Id::new(1),
+                subject: None,
+                preview: None,
+            },
+            blob_hash: BlobHash::default(),
+            size,
+        };
+        assert_eq!(entry(30 * MIB).cost(), SNIPPET_PARALLEL_MAX_BYTES);
+        assert_eq!(entry(1000).cost(), 1000);
+    }
 }

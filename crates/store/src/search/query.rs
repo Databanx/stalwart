@@ -54,6 +54,14 @@ impl Store {
         self.query_account_in(query, window).await
     }
 
+    /// Evaluates the filters of `query` over the documents of `query.mask` only, which
+    /// are expected to be a small window of the account. Index blocks that hold none of
+    /// them are not read, and a phrase is verified against these documents alone.
+    pub async fn query_account_candidates(&self, query: SearchQuery) -> trc::Result<RoaringBitmap> {
+        let window = BlockWindow::new(&query.mask, usize::MAX);
+        self.query_account_in(query, window).await
+    }
+
     async fn query_account_in(
         &self,
         query: SearchQuery,

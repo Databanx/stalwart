@@ -53,6 +53,20 @@ impl<'x> Iterator for Stemmer<'x> {
     }
 }
 
+/// Stems a single, already lowercase word. Returns `None` when the language has
+/// no stemmer or the stem is the word itself.
+pub fn stem_word(word: &str, language: Language) -> Option<String> {
+    let stemmer = STEMMER_MAP
+        .get(language as usize)
+        .copied()
+        .flatten()
+        .map(rust_stemmers::Stemmer::create)?;
+    match stemmer.stem(word) {
+        Cow::Owned(stem) if stem != word => Some(stem),
+        _ => None,
+    }
+}
+
 pub static STEMMER_MAP: &[Option<Algorithm>] = &[
     None,                        // Esperanto = 0,
     Some(Algorithm::English),    // English = 1,

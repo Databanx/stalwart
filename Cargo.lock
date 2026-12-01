@@ -4588,6 +4588,7 @@ dependencies = [
  "rkyv",
  "rust-stemmers",
  "serde",
+ "unicode-normalization",
  "whatlang",
  "xxhash-rust",
 ]

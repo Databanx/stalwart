@@ -10,7 +10,7 @@ use email::{cache::email::MessageCacheAccess, message::query::RowFilter};
 use store::{
     dispatch::search::MAX_FILTER_CANDIDATES,
     roaring::RoaringBitmap,
-    search::{SearchFilter, SearchQuery, TextMatch},
+    search::{MAX_PLANNED_TOKENS, SearchFilter, SearchQuery, TextMatch},
 };
 use trc::AddContext;
 
@@ -32,12 +32,19 @@ pub(super) const PHRASE_EXACT_TOTAL_ROWS: u64 = 2048;
 
 /// The filters with every quoted phrase relaxed to the words it holds, which matches at
 /// least the messages the phrase matches: the number of messages they match bounds the
-/// number of phrase matches from above. `None` when a `Not` makes that untrue.
+/// number of phrase matches from above. `None` when a `Not` makes that untrue, or when a
+/// phrase has more words than a search plans (the exact search stops at that many words
+/// and the relaxed one does not).
 pub(super) fn loosen_phrases(filters: &[SearchFilter]) -> Option<Vec<SearchFilter>> {
     filters
         .iter()
         .map(|filter| match filter {
             SearchFilter::Not => None,
+            SearchFilter::Text {
+                op: TextMatch::Exact,
+                value,
+                ..
+            } if value.split_whitespace().count() > MAX_PLANNED_TOKENS => None,
             SearchFilter::Text {
                 field,
                 op: TextMatch::Exact,
@@ -506,5 +513,12 @@ mod estimate_tests {
             .unwrap();
         assert_eq!(loose[1], text(TextMatch::Standard));
         assert!(loosen_phrases(&[SearchFilter::Not, text(TextMatch::Exact)]).is_none());
+        let long = SearchFilter::Text {
+            field: EmailSearchField::Body.into(),
+            op: TextMatch::Exact,
+            value: "a ".repeat(65),
+            language: Language::None,
+        };
+        assert!(loosen_phrases(&[long]).is_none());
     }
 }

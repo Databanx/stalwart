@@ -80,7 +80,8 @@ impl Leaf {
                                 }
                             }
                             if let Some(stem) = &token.reaccented_stem {
-                                group[6] = Some(CheekyHash::new(stem.as_bytes()));
+                                // Only the "stem*" term: the raw stem would also match
+                                // unrelated words (e.g. "macao" -> "mação" -> "maçã").
                                 group[7] = Some(stem_term(stem, &mut buf));
                             }
                             if let Some(folded) = &token.folded {

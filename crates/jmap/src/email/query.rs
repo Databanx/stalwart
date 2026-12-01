@@ -163,7 +163,7 @@ impl EmailQuery for Server {
                 None,
             )
         } else if search_store.supports_windowed_phrases() {
-            match phrase_total_bound(self, &request, &filter, &cache)
+            match phrase_total_bound(self, &request, &comparators, &filter, &cache)
                 .await
                 .caused_by(trc::location!())?
             {
@@ -255,10 +255,19 @@ impl EmailQuery for Server {
 async fn phrase_total_bound(
     server: &Server,
     request: &QueryRequest<Email>,
+    comparators: &[MessageComparator],
     filter: &QueryFilter,
     cache: &MessageStoreCache,
 ) -> trc::Result<Option<Option<u64>>> {
-    if !filter.has_phrase() {
+    // The walk needs the cache order, a page to fill and text filters to take (see
+    // `WindowedWalk::of`); a page of no results only counts, which the walk cannot do.
+    if !filter.has_phrase()
+        || filter.text.is_empty()
+        || Plan::walk_order(comparators).is_none()
+        || request.anchor.is_some()
+        || request.position.is_some_and(|position| position < 0)
+        || request.limit == Some(0)
+    {
         return Ok(None);
     }
     if !request.calculate_total.unwrap_or(false) {

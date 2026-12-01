@@ -151,17 +151,27 @@ impl EmailQuery for Server {
         };
 
         restrict_thread_keywords(&mut comparators, &cache, &mut filter);
-        let windowed = if self.search_store().supports_windowed_walk() {
-            let resolve_rows = self
-                .search_store()
-                .account_query_rows(cache.emails.len() as u64);
+        let search_store = self.search_store();
+        let windowed = if search_store.supports_windowed_walk() {
+            let resolve_rows = search_store.account_query_rows(cache.emails.len() as u64);
             WindowedWalk::of(
                 &request,
                 &comparators,
                 &mut filter,
                 account_id,
                 resolve_rows,
+                None,
             )
+        } else if search_store.supports_windowed_phrases() {
+            match phrase_total_bound(self, &request, &filter, &cache)
+                .await
+                .caused_by(trc::location!())?
+            {
+                Some(bound) => {
+                    WindowedWalk::of(&request, &comparators, &mut filter, account_id, None, bound)
+                }
+                None => None,
+            }
         } else {
             None
         };
@@ -233,6 +243,49 @@ impl EmailQuery for Server {
     }
 }
 
+/// Whether a phrase search can be walked a window at a time, and with what total.
+/// The walk reads the stored text for the messages of the requested page and a few
+/// more, not for every message that has all the words of the phrase. The outer
+/// `None` means it cannot (no phrase, a `Not`, or few enough candidates to count
+/// exactly); the inner one that the total was not asked for. When it was, and the
+/// walk stops at the end of the page, the total becomes the number of messages that
+/// have all the words (after the other filters): an upper bound of the phrase
+/// matches that costs a plain word lookup, so the total is never too low and a
+/// client that pages up to it loses no result.
+async fn phrase_total_bound(
+    server: &Server,
+    request: &QueryRequest<Email>,
+    filter: &QueryFilter,
+    cache: &MessageStoreCache,
+) -> trc::Result<Option<Option<u64>>> {
+    if !filter.has_phrase() {
+        return Ok(None);
+    }
+    if !request.calculate_total.unwrap_or(false) {
+        return Ok(Some(None));
+    }
+    let Some(loose) = window::loosen_phrases(&filter.text) else {
+        return Ok(None);
+    };
+    let candidates = server
+        .search_store()
+        .filter_account(
+            SearchQuery::new(SearchIndex::Email)
+                .with_filters(loose)
+                .with_account_id(request.account_id.document_id())
+                .with_mask(cache.email_document_ids()),
+        )
+        .await?;
+    let bound = count_matches(
+        candidates
+            .iter()
+            .filter_map(|document_id| cache.emails.by_id(document_id)),
+        &filter.row,
+        collapse_threads(request),
+    ) as u64;
+    Ok((bound > window::PHRASE_EXACT_TOTAL_ROWS).then_some(Some(bound)))
+}
+
 impl Pending {
     fn new(
         cache: &MessageStoreCache,
@@ -248,6 +301,7 @@ impl Pending {
             order,
             query,
             resolve_rows,
+            estimate_total,
         }) = windowed
         {
             let page = Page::new(&request, max_results, query_state);
@@ -264,7 +318,7 @@ impl Pending {
                 (candidates, _) => candidates.len(&cache.emails),
             };
             return Pending::Window {
-                text: TextWindow::new(query, wanted, count, resolve_rows),
+                text: TextWindow::new(query, wanted, count, resolve_rows, estimate_total),
                 page,
                 candidates,
                 order,
@@ -370,10 +424,11 @@ impl WindowedWalk {
         filter: &mut QueryFilter,
         account_id: u32,
         resolve_rows: Option<f64>,
+        estimate_total: Option<u64>,
     ) -> Option<Self> {
         let order = Plan::walk_order(comparators)?;
         if request.anchor.is_some()
-            || request.calculate_total.unwrap_or(false)
+            || (request.calculate_total.unwrap_or(false) && estimate_total.is_none())
             || request.position.is_some_and(|position| position < 0)
         {
             return None;
@@ -384,6 +439,7 @@ impl WindowedWalk {
                 .with_filters(filters)
                 .with_account_id(account_id),
             resolve_rows,
+            estimate_total,
         })
     }
 }

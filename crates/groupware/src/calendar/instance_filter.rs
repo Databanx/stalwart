@@ -251,10 +251,11 @@ impl TextCondition {
                     .all(|word| word.matches(tokens, is_stemmed))
             }
             TextMatch::Exact => tokens.ordered.windows(self.words.len()).any(|window| {
-                window
-                    .iter()
-                    .zip(&self.words)
-                    .all(|(token, word)| *token == word.word)
+                window.iter().zip(&self.words).all(|(token, word)| {
+                    *token == word.word
+                        || nlp::fold::fold_diacritics(token)
+                            .is_some_and(|folded| folded == word.word)
+                })
             }),
             TextMatch::Prefix => self.words.iter().all(|word| {
                 tokens

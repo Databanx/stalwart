@@ -118,7 +118,8 @@ fn raw_values() {
         assert_eq!(parsed.value().as_text(), expected, "{input:?}");
     }
     let parsed = HeaderForm::Raw.parse(b" caf\xe9 \n");
-    assert_eq!(parsed.value().as_text(), Some("caf\u{fffd}"));
+    // Databanx fork: was "caf\u{fffd}"; bytes that are not UTF-8 read as Windows-1252.
+    assert_eq!(parsed.value().as_text(), Some("caf\u{e9}"));
 }
 
 #[test]

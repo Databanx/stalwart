@@ -944,7 +944,8 @@ mod tests {
         let parsed = HeaderForm::Addresses.parse(b"J\xf6rg <a@b.com>\n");
         assert_eq!(
             address_json(parsed.value()),
-            json!([mailbox(Some("J\u{fffd}rg"), Some("a@b.com"))])
+            // Databanx fork: was "J\u{fffd}rg"; bytes that are not UTF-8 read as Windows-1252.
+            json!([mailbox(Some("J\u{f6}rg"), Some("a@b.com"))])
         );
     }
 

@@ -19,6 +19,7 @@ pub(crate) mod tests;
 
 use crate::{
     HeaderValue,
+    decoders::charsets::Charset,
     scan::Kernel,
     store::{
         AddressEntry, ContentTypeEntry, GROUP_BIT, MessageData, ParamEntry, ReceivedEntry, Span,
@@ -182,11 +183,16 @@ fn push_sized<T>(items: &mut Vec<T>, item: T, first: usize) {
     items.push(item);
 }
 
+/// Databanx fork: appends header bytes as text, keeping the valid UTF-8 runs
+/// and reading every byte outside them as Windows-1252 (as browsers and
+/// Thunderbird do with raw 8-bit headers) instead of U+FFFD. Every header
+/// form goes through here for text that is not UTF-8: unstructured fields on
+/// a single line, address phrases, parameters, list and id fields.
 pub(crate) fn push_utf8_lossy(out: &mut String, bytes: &[u8]) {
     for chunk in bytes.utf8_chunks() {
         out.push_str(chunk.valid());
         if !chunk.invalid().is_empty() {
-            out.push(char::REPLACEMENT_CHARACTER);
+            Charset::Windows1252.decode_append(chunk.invalid(), out);
         }
     }
 }

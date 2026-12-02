@@ -665,7 +665,8 @@ fn header_views() {
     let headers = message.headers();
     assert_eq!(headers.len(), 4);
     let odd = headers.iter().nth(1).expect("header");
-    assert_eq!(odd.raw_name(), "X-Te\u{fffd}st");
+    // Databanx fork: was "X-Te\u{fffd}st"; bytes that are not UTF-8 read as Windows-1252.
+    assert_eq!(odd.raw_name(), "X-Te\u{ff}st");
     assert!(odd.name().is_other());
     assert_eq!(odd.value().as_text(), Some("value"));
     let subject = headers.get(HeaderName::Subject).expect("subject");
@@ -678,7 +679,7 @@ fn header_views() {
     assert!(headers.contains("reply-to"));
     assert!(headers.has_known());
     assert_eq!(headers.all(HeaderName::Subject).count(), 1);
-    assert_eq!(headers.all("x-te\u{fffd}st").count(), 1);
+    assert_eq!(headers.all("x-te\u{ff}st").count(), 1);
 }
 
 #[test]
@@ -749,7 +750,10 @@ fn spelled_name(raw: &[u8], offset_field: u32, offset_start: u32) -> String {
     let region = raw
         .get(offset_field as usize..(offset_start as usize).saturating_sub(1))
         .unwrap_or_default();
-    String::from_utf8_lossy(crate::header_name::trim_blank_end(region)).into_owned()
+    // Databanx fork: header names decode like the parser, Windows-1252 outside UTF-8.
+    let mut name = String::new();
+    crate::fields::push_utf8_lossy(&mut name, crate::header_name::trim_blank_end(region));
+    name
 }
 
 #[test]

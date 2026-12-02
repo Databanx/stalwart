@@ -132,8 +132,9 @@ impl<'x> EncodedWord<'x> {
     }
 }
 
-/// Charset conversion that treats every charset as UTF-8, replacing invalid
-/// sequences. Suitable for tests and for callers that only expect UTF-8.
+/// Charset conversion that treats every charset as UTF-8, reading the bytes
+/// that are not UTF-8 as Windows-1252. Suitable for tests and for callers
+/// that only expect UTF-8.
 pub fn utf8_charset(_charset: &[u8], bytes: &[u8], out: &mut String) {
     out.push_utf8_lossy(bytes);
 }
@@ -145,8 +146,9 @@ pub fn utf8_charset(_charset: &[u8], bytes: &[u8], out: &mut String) {
 /// are decoded and the whitespace between two encoded words is dropped.
 /// Adjacent encoded words in the same charset are joined before
 /// `decode_charset` converts them. Text that is not an encoded word is taken
-/// as UTF-8, replacing invalid sequences. The result borrows from `input`
-/// when nothing had to change.
+/// as UTF-8, and the bytes that are not UTF-8 (raw 8-bit text from a legacy
+/// sender) are read as Windows-1252. The result borrows from `input` when
+/// nothing had to change.
 pub fn decode_text<'x>(
     input: &'x [u8],
     decode_charset: impl FnMut(&[u8], &[u8], &mut String),
@@ -412,19 +414,39 @@ trait PushUtf8Lossy {
 }
 
 impl PushUtf8Lossy for String {
+    /// Databanx fork: the valid UTF-8 runs are kept and every byte outside
+    /// them is read as Windows-1252, as browsers and Thunderbird do with raw
+    /// 8-bit header text, instead of becoming U+FFFD. A Latin-1 `Subject`
+    /// sent without RFC 2047 ("Solicita\xE7\xE3o") then reads "Solicitação".
     fn push_utf8_lossy(&mut self, bytes: &[u8]) {
         match from_utf8(bytes) {
             Ok(text) => self.push_str(text),
             Err(_) => {
                 for chunk in bytes.utf8_chunks() {
                     self.push_str(chunk.valid());
-                    if !chunk.invalid().is_empty() {
-                        self.push(char::REPLACEMENT_CHARACTER);
-                    }
+                    self.extend(chunk.invalid().iter().map(|&byte| windows_1252(byte)));
                 }
             }
         }
     }
+}
+
+/// Databanx fork: the Windows-1252 character of a byte. 0x80-0x9F hold the
+/// typographic characters (curly quotes, dashes, euro sign); the five bytes
+/// the code page leaves undefined become U+FFFD, like mail-parser's own
+/// Windows-1252 table. 0xA0-0xFF are the Latin-1 characters.
+fn windows_1252(byte: u8) -> char {
+    const HIGH: [char; 32] = [
+        '\u{20ac}', '\u{fffd}', '\u{201a}', '\u{192}', '\u{201e}', '\u{2026}', '\u{2020}',
+        '\u{2021}', '\u{2c6}', '\u{2030}', '\u{160}', '\u{2039}', '\u{152}', '\u{fffd}', '\u{17d}',
+        '\u{fffd}', '\u{fffd}', '\u{2018}', '\u{2019}', '\u{201c}', '\u{201d}', '\u{2022}',
+        '\u{2013}', '\u{2014}', '\u{2dc}', '\u{2122}', '\u{161}', '\u{203a}', '\u{153}',
+        '\u{fffd}', '\u{17e}', '\u{178}',
+    ];
+    byte.checked_sub(0x80)
+        .and_then(|high| HIGH.get(usize::from(high)))
+        .copied()
+        .unwrap_or(char::from(byte))
 }
 
 #[cfg(test)]
@@ -524,7 +546,8 @@ mod tests {
             (b"a \t b =?utf-8?q?c?= d", "a \t b c d"),
             (b"a=b c=?d", "a=b c=?d"),
             (b"one\r\n two \t\r\n three", "one two three"),
-            (b"caf\xc3 \xa9\r\n x", "caf\u{fffd} \u{fffd} x"),
+            // Databanx fork: was "caf\u{fffd} \u{fffd} x"; stray bytes read as Windows-1252.
+            (b"caf\xc3 \xa9\r\n x", "caf\u{c3} \u{a9} x"),
             (b"=?utf-8?q?a_b_c?= and_d", "a b c and_d"),
         ] {
             assert_eq!(
@@ -615,6 +638,50 @@ mod tests {
         let text = String::from_utf8_lossy(&input);
         let expected = format!("{}x", text.strip_suffix("=?a?q?x?=").unwrap_or_default());
         assert_eq!(decoded, expected);
+    }
+
+    /// Databanx fork: raw 8-bit text outside encoded words is read as
+    /// Windows-1252 when it is not UTF-8.
+    #[test]
+    fn reads_raw_8bit_text_as_windows_1252() {
+        for (input, expected) in [
+            (
+                &b"Solicita\xe7\xe3o de Cota\xe7\xe3o"[..],
+                "Solicitação de Cotação",
+            ),
+            (
+                b"Solicita\xe7\xe3o\r\n de Cota\xe7\xe3o",
+                "Solicitação de Cotação",
+            ),
+            (
+                b"Re: =?iso-8859-1?q?Cota=E7=E3o?= n\xba 12",
+                "Re: Cotação nº 12",
+            ),
+            (
+                b"\x93Proposta\x94 \x96 revis\xe3o \x97 \x80 1.200",
+                "\u{201c}Proposta\u{201d} \u{2013} revisão \u{2014} \u{20ac} 1.200",
+            ),
+            (
+                b"\x91a\x92 \x85 \x99 \x8a\x9a",
+                "\u{2018}a\u{2019} \u{2026} \u{2122} \u{160}\u{161}",
+            ),
+            (b"caf\xc3\xa9 e \xe9", "café e é"),
+            (
+                b"x\x81y\x8d\x8f\x90\x9dz",
+                "x\u{fffd}y\u{fffd}\u{fffd}\u{fffd}\u{fffd}z",
+            ),
+        ] {
+            assert_eq!(
+                decode_text(input, latin1),
+                expected,
+                "{:?}",
+                String::from_utf8_lossy(input)
+            );
+            assert_eq!(decode_text(input, utf8_charset), expected);
+        }
+        let mut out = String::new();
+        utf8_charset(b"utf-8", b"Cota\xe7\xe3o", &mut out);
+        assert_eq!(out, "Cotação");
     }
 
     #[test]

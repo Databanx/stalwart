@@ -41,6 +41,7 @@ members = [
     "crates/crypto",
     "crates/fdb",
 ]
+exclude = ["patches"]
 default-members = [
     "crates/main",
     "crates/types",
@@ -143,3 +144,6 @@ hickory-proto = { git = "https://github.com/stalwartlabs/hickory-dns", branch = 
 hickory-net = { git = "https://github.com/stalwartlabs/hickory-dns", branch = "stalwart/0.26" }
 hickory-resolver = { git = "https://github.com/stalwartlabs/hickory-dns", branch = "stalwart/0.26" }
 librocksdb-sys = { git = "https://github.com/stalwartlabs/rust-rocksdb", branch = "stalwart/0.25" }
+# Databanx: header bytes that are not UTF-8 decode as Windows-1252, not U+FFFD (see patches/README.md).
+encodify = { path = "patches/encodify" }
+mail-parser = { path = "patches/mail-parser" }

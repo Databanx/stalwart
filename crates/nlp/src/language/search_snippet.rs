@@ -5,7 +5,12 @@
  */
 
 use super::Language;
-use std::collections::VecDeque;
+use crate::fold::fold_diacritics;
+use std::{borrow::Cow, collections::VecDeque};
+
+fn folded(word: &str) -> Cow<'_, str> {
+    fold_diacritics(word).map_or(Cow::Borrowed(word), Cow::Owned)
+}
 
 fn escape_char(c: char, string: &mut String) {
     match c {
@@ -67,6 +72,11 @@ pub fn generate_snippet(
         stop_offset: usize::MAX,
     };
     let tokens = language.tokenize_text(text, MAX_TOKEN_LEN);
+    // Accents are ignored when highlighting, as they are by the search index.
+    let needles = needles
+        .iter()
+        .map(|needle| folded(needle.as_ref()).into_owned())
+        .collect::<Vec<_>>();
 
     if is_exact {
         if needles.is_empty() {
@@ -90,7 +100,7 @@ pub fn generate_snippet(
             if needles
                 .iter()
                 .zip(&window)
-                .all(|(needle, token)| needle.as_ref() == token.word.as_ref())
+                .all(|(needle, token)| needle.as_str() == folded(&token.word))
             {
                 for token in &window {
                     if let Flow::Full = writer.push(Term {
@@ -108,8 +118,8 @@ pub fn generate_snippet(
                 break;
             }
             if needles.iter().any(|needle| {
-                let needle = needle.as_ref();
-                needle == token.word.as_ref() || needle.len() > 2 && token.word.contains(needle)
+                let word = folded(&token.word);
+                needle.as_str() == word || needle.len() > 2 && word.contains(needle.as_str())
             }) && let Flow::Full = writer.push(Term {
                 offset: token.from,
                 len: token.to - token.from,
@@ -249,3 +259,28 @@ impl SnippetWriter<'_> {
 #[rustfmt::skip]
 #[path = "../../../../../stalwart-tests/unit/nlp/src/language/search_snippet/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod accent_tests {
+    use super::*;
+
+    #[test]
+    fn highlights_regardless_of_accents() {
+        let snippet = generate_snippet(
+            "Contrato de locação",
+            &["locacao"],
+            Language::Portuguese,
+            false,
+        );
+        assert_eq!(snippet.as_deref(), Some("Contrato de <mark>locação</mark>"));
+        let snippet = generate_snippet(
+            "contrato de locacao",
+            &["locação"],
+            Language::Portuguese,
+            false,
+        );
+        assert_eq!(snippet.as_deref(), Some("contrato de <mark>locacao</mark>"));
+        let snippet = generate_snippet("nota fiscal", &["fiscal"], Language::Portuguese, false);
+        assert_eq!(snippet.as_deref(), Some("nota <mark>fiscal</mark>"));
+    }
+}

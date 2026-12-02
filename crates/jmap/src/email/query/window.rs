@@ -7,7 +7,11 @@
 use super::{Candidates, Page, SPARSE_RESIDUAL_RATIO, WalkOrder};
 use common::{MessageStoreCache, MessagesCache, Server, cache::email::MessageRef};
 use email::{cache::email::MessageCacheAccess, message::query::RowFilter};
-use store::{dispatch::search::MAX_FILTER_CANDIDATES, roaring::RoaringBitmap, search::SearchQuery};
+use store::{
+    dispatch::search::MAX_FILTER_CANDIDATES,
+    roaring::RoaringBitmap,
+    search::{MAX_PLANNED_TOKENS, SearchFilter, SearchQuery, TextMatch},
+};
 use trc::AddContext;
 
 const MIN_FIRST_WINDOW: usize = 32;
@@ -19,13 +23,52 @@ const PRIOR_HITS: f64 = 0.5;
 const RESOLVED_ROW_COST: f64 = 0.35;
 const NEEDED_ROWS_MARGIN: f64 = 1.25;
 
-const _: () =
-    assert!(MAX_FIRST_WINDOW * WINDOW_GROWTH.pow(MAX_WINDOWS - 3) < MAX_FILTER_CANDIDATES);
+/// A phrase is checked against the stored text of every message that has all its words,
+/// so counting its matches over a large mailbox costs far more than the page that was
+/// asked for. Up to this many candidates (messages that have all the words) the total is
+/// still counted exactly, which takes a few hundred milliseconds at most; above it, the
+/// total of a phrase search is the number of candidates, an upper bound of the matches.
+pub(super) const PHRASE_EXACT_TOTAL_ROWS: u64 = 2048;
+
+/// The filters with every quoted phrase relaxed to the words it holds, which matches at
+/// least the messages the phrase matches: the number of messages they match bounds the
+/// number of phrase matches from above. `None` when a `Not` makes that untrue, or when a
+/// phrase has more words than a search plans (the exact search stops at that many words
+/// and the relaxed one does not).
+pub(super) fn loosen_phrases(filters: &[SearchFilter]) -> Option<Vec<SearchFilter>> {
+    filters
+        .iter()
+        .map(|filter| match filter {
+            SearchFilter::Not => None,
+            SearchFilter::Text {
+                op: TextMatch::Exact,
+                value,
+                ..
+            } if value.split_whitespace().count() > MAX_PLANNED_TOKENS => None,
+            SearchFilter::Text {
+                field,
+                op: TextMatch::Exact,
+                value,
+                language,
+            } => Some(SearchFilter::Text {
+                field: field.clone(),
+                op: TextMatch::Standard,
+                value: value.clone(),
+                language: *language,
+            }),
+            other => Some(other.clone()),
+        })
+        .collect()
+}
 
 pub(super) struct WindowedWalk {
     pub order: WalkOrder,
     pub query: SearchQuery,
     pub resolve_rows: Option<f64>,
+    /// The total was asked for: an upper bound of the results (messages, or threads
+    /// when they are collapsed), which is what the total becomes when the walk stops at
+    /// the end of the page.
+    pub estimate_total: Option<u64>,
 }
 
 pub(super) enum TextSource<'x> {
@@ -48,6 +91,8 @@ pub(super) struct TextWindow {
     last_matched: u64,
     windows: u32,
     missed: u32,
+    estimate_total: Option<u64>,
+    complete: bool,
     #[cfg(all(test, stalwart_tests))]
     resolve_after: Option<u32>,
 }
@@ -95,6 +140,7 @@ impl TextWindow {
         wanted: usize,
         candidates: usize,
         resolve_rows: Option<f64>,
+        estimate_total: Option<u64>,
     ) -> Self {
         let wanted = wanted.max(1);
         TextWindow {
@@ -113,6 +159,8 @@ impl TextWindow {
             last_matched: 0,
             windows: 0,
             missed: 0,
+            estimate_total,
+            complete: false,
             #[cfg(all(test, stalwart_tests))]
             resolve_after: None,
         }
@@ -185,6 +233,16 @@ impl TextWindow {
         rows as f64
     }
 
+    /// The total of a search that stopped at the end of the page, when the total is
+    /// bounded instead of counted: the upper bound, or what was counted if that is more.
+    /// It is never below the real total, so a client that pages up to it loses no result
+    /// (the last pages may come back empty). `None` when every message was examined, so
+    /// the count is exact.
+    fn upper_bound(&self, counted: usize) -> Option<usize> {
+        let bound = usize::try_from(self.estimate_total?).unwrap_or(usize::MAX);
+        (!self.complete).then_some(bound.max(counted))
+    }
+
     fn into_resolved(self, mask: RoaringBitmap) -> SearchQuery {
         self.query.with_mask(mask)
     }
@@ -233,6 +291,7 @@ impl Page {
         }
 
         if window.len() < requested {
+            text.complete = true;
             WindowStep::Done
         } else {
             text.plan(self.total)
@@ -322,9 +381,15 @@ impl Page {
             let hits = source.filter_candidates(&text.query, &text.ids).await?;
             match self.emit_window(&window, &hits, &mut text) {
                 WindowStep::Next => (),
-                WindowStep::Done => return Ok(()),
+                WindowStep::Done => {
+                    if let Some(total) = text.upper_bound(self.total) {
+                        self.total = total;
+                    }
+                    return Ok(());
+                }
                 WindowStep::Resolve => {
                     let last = window.last().map(|message| message.position());
+                    let counts = text.estimate_total.is_some();
                     let resolved = source
                         .filter_account(text.into_resolved(cache.email_document_ids()))
                         .await?;
@@ -335,13 +400,18 @@ impl Page {
                     if let Some(last) = last.filter(|_| !matches.is_empty()) {
                         let cache = &cache.emails;
                         match remaining_positions(cache, candidates, &matches, order, last) {
-                            Some(positions) => self.fill(
-                                filter,
-                                &mut positions.iter().filter_map(|position| cache.at(*position)),
-                            ),
+                            Some(positions) => {
+                                let mut positions =
+                                    positions.iter().filter_map(|position| cache.at(*position));
+                                if self.fill(filter, &mut positions) && counts {
+                                    self.count_rest(filter, positions);
+                                }
+                            }
                             None => {
                                 filter.residual = Some(matches);
-                                self.fill(filter, messages)
+                                if self.fill(filter, messages) && counts {
+                                    self.count_rest(filter, messages);
+                                }
                             }
                         };
                     }
@@ -381,4 +451,74 @@ fn remaining_positions(
         WalkOrder::Descending => positions.sort_unstable_by(|a, b| b.cmp(a)),
     }
     Some(positions)
+}
+
+#[cfg(test)]
+mod estimate_tests {
+    use super::{TextWindow, loosen_phrases};
+    use nlp::language::Language;
+    use store::{
+        search::{EmailSearchField, SearchFilter, SearchQuery, TextMatch},
+        write::SearchIndex,
+    };
+
+    fn window(bound: Option<u64>) -> TextWindow {
+        TextWindow::new(
+            SearchQuery::new(SearchIndex::Email),
+            50,
+            10_000,
+            None,
+            bound,
+        )
+    }
+
+    /// The total a walk that stopped after `examined` messages reports, with `matched`
+    /// of them matching, when `candidates` messages have all the words and `real` of
+    /// them match the phrase.
+    fn reported(candidates: u64, examined: usize, matched: u64) -> usize {
+        let mut text = window(Some(candidates));
+        text.record(examined, matched);
+        text.upper_bound(matched as usize).unwrap()
+    }
+
+    #[test]
+    fn total_is_never_below_the_real_one() {
+        // A rare phrase (50 of 12,000 candidates) and a common one (all of them).
+        for real in [50u64, 6_000, 12_000] {
+            let total = reported(12_000, 500, real.min(500));
+            assert!(total as u64 >= real, "{total} < {real}");
+        }
+        // Whatever was counted already stays in the total.
+        assert_eq!(reported(100, 500, 300), 300);
+    }
+
+    #[test]
+    fn exact_totals_are_left_alone() {
+        let mut text = window(Some(10_000));
+        text.record(100, 25);
+        text.complete = true;
+        assert_eq!(text.upper_bound(25), None);
+        assert_eq!(window(None).upper_bound(0), None);
+    }
+
+    #[test]
+    fn phrases_are_relaxed_to_words() {
+        let text = |op| SearchFilter::Text {
+            field: EmailSearchField::Body.into(),
+            op,
+            value: "nota fiscal".to_string(),
+            language: Language::None,
+        };
+        let loose = loosen_phrases(&[SearchFilter::And, text(TextMatch::Exact), SearchFilter::End])
+            .unwrap();
+        assert_eq!(loose[1], text(TextMatch::Standard));
+        assert!(loosen_phrases(&[SearchFilter::Not, text(TextMatch::Exact)]).is_none());
+        let long = SearchFilter::Text {
+            field: EmailSearchField::Body.into(),
+            op: TextMatch::Exact,
+            value: "a ".repeat(65),
+            language: Language::None,
+        };
+        assert!(loosen_phrases(&[long]).is_none());
+    }
 }

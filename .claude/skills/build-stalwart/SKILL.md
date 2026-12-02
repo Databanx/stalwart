@@ -15,7 +15,7 @@ The build is **slow and expensive to redo** — get the feature set right the fi
 
 > **History (2026-06-11):** mx1 used to be the build host (`~/stalwart-build`). The Oracle downsize to 2 vCPU / 8 GB wiped `~/stalwart-build` and `~/.cargo`/`~/.rustup`. The FDB client libs (7.4.6) are still installed on mx1, but do not rebuild the toolchain there — the build now lives in Docker on the workstation, which is faster and doesn't compete with production for CPU.
 
-**Production runs Stalwart 1.0 since 2026-10-27 05:57 UTC** (`v1.0.0-databanx-1`, after the `stalwart-migrate` cutover from 0.16.27) and **`v1.0.1-databanx-1` since 2026-10-29 17:04 UTC** (sha256 `92de7588…`), then **`v1.1.0-databanx-1` since 2026-11-12 00:49 UTC** (sha256 `10f956ff…f73a0fa`, 84,067,840 bytes; backup `stalwart.bak-v1.0.1-databanx-1-20261112-004908`), then **`v1.2.1-databanx-1` since 2026-11-28 22:12 UTC** (native FDB client, sha256 `63c92ecb…11d9c0`, 86,034,136 bytes; backup `stalwart.bak-v1.1.0-databanx-1-20261128-221225`). Confirm what is running before a bump (`/opt/stalwart-v1/bin/stalwart --version` and `sha256sum` against the tag message) instead of trusting this line:
+**Production runs Stalwart 1.0 since 2026-10-27 05:57 UTC** (`v1.0.0-databanx-1`, after the `stalwart-migrate` cutover from 0.16.27) and **`v1.0.1-databanx-1` since 2026-10-29 17:04 UTC** (sha256 `92de7588…`), then **`v1.1.0-databanx-1` since 2026-11-12 00:49 UTC** (sha256 `10f956ff…f73a0fa`, 84,067,840 bytes; backup `stalwart.bak-v1.0.1-databanx-1-20261112-004908`), then **`v1.2.1-databanx-1` since 2026-11-28 22:12 UTC** (native FDB client, sha256 `63c92ecb…11d9c0`, 86,034,136 bytes; backup `stalwart.bak-v1.1.0-databanx-1-20261128-221225`), then **`v1.2.1-databanx-2` since 2026-12-02 01:04 UTC** (PRs #32 + #33 on top of `-1`, sha256 `d7eaea90…ee9ef`, 86,099,672 bytes; backup `stalwart.bak-v1.2.1-databanx-1-20261202-010438`). Confirm what is running before a bump (`/opt/stalwart-v1/bin/stalwart --version` and `sha256sum` against the tag message) instead of trusting this line:
 
 - systemd unit `stalwart-v1`, binary `/opt/stalwart-v1/bin/stalwart` (`stalwart:stalwart`), bootstrap config `/etc/stalwart-v1/config.json` (data store only), plus the unit's env file. Everything else lives in the registry, stored in the FDB cluster `fdb-v1` (`/etc/foundationdb-v1/fdb.cluster`), and is read and changed over JMAP (`x:*` objects) or `stalwart-cli` ≥ 1.0.14.
 - The unit only starts while the marker `/etc/stalwart-v1/VIRADA-AUTORIZADA` exists (`ConditionPathExists`), and `ExecStartPre=/opt/stalwart-v1/bin/guard.sh stalwart.service` refuses to start while the 0.16 unit is active.
@@ -164,6 +164,11 @@ This flow covers 1.x point releases (and, as history, 0.16.x). The 0.16 → 1.0 
    - `0f2434371 fix: count OIDC password attempts towards fail2ban` (rewritten for 1.0: `Basic` against an external OIDC directory now emits `AuthEvent::Failed` with `AccountName`; two unit tests in the same crate, run with `cargo test -p directory basic_credentials`). Was needed up to v1.1.0. **Retired on v1.2.1**: upstream `OpenIdDirectory::authenticate` now returns `AuthEvent::Failed` (CHANGELOG 1.2.1, "Auth"), and `Server::auth_failure` counts it with the request's username, so the auto-ban works the same; the only loss is `AccountName` on that error's log line. Do not bring it back.
    - `662a52044`, `757c8b520`, `0fb082399`, `47233f47e` + the follow-up that budgets bytes — SearchSnippet/get fetches blobs concurrently (`crates/jmap/src/email/snippet.rs`): up to `SNIPPET_BLOB_CONCURRENCY` = 8 in flight, admitted while the bytes of the downloads in flight plus the next one's size (capped at the budget) fit `SNIPPET_PARALLEL_MAX_BYTES` (16 MiB; `admits()`), because 1.0 reserves read memory per download. Messages above `SNIPPET_MAX_MESSAGE_BYTES` (8 MiB) are not downloaded: their snippet has the subject match only. **Constants, no registry property**, so there is no discriminant to collide anymore.
    - `search: walk phrase searches window by window` — a quoted phrase on the internal index is answered by the `WindowedWalk` of `Email/query` (`crates/jmap/src/email/query.rs` `phrase_total_bound`, `query/window.rs`, `SearchStore::supports_windowed_phrases` and `filter_candidates` in `crates/store/src/dispatch/search.rs`, `Store::query_account_candidates` in `crates/store/src/search/query.rs`, `QueryFilter::has_phrase` in `crates/email/src/message/query/filter.rs`): the phrase is verified only in the window of messages being walked, in `receivedAt` order, and the walk stops when the page is full. With `calculateTotal` and more than `PHRASE_EXACT_TOTAL_ROWS` (2048) candidates the total is the number of messages that have all the words (an upper bound, a deliberate deviation from RFC 8620). If `WindowedWalk::of`, `TextWindow::new` or `filter_candidates` change upstream, re-check this patch.
+   - `Search: ignore diacritics in the internal index (locacao = locação)` + `Search: review follow-ups (reaccent stem only as stem*, calendar exact word)` (PR #32).
+     - **What it does:** the internal index also writes position-less accent-folded terms (`folded`, `folded_stem`) next to the normal ones, so `locacao` finds `locação`. The Standard term group grew from 4 to 8 terms. Quoted phrases stay accent-sensitive.
+     - **Files:** `crates/nlp/src/fold.rs` (+ `pub mod fold` in `crates/nlp/src/lib.rs`), `crates/store/src/search/tokenize.rs`, `term.rs` and `leaf.rs`; snippets in `crates/nlp/src/language/search_snippet.rs`, the stemmer in `stemmer.rs`, the calendar filter in `crates/groupware/src/calendar/instance_filter.rs`. New dependency `unicode-normalization = "0.1.26"` in `crates/nlp/Cargo.toml` and `Cargo.lock`; `Cargo.lock` is the likeliest conflict on a cherry-pick.
+     - **Reindex and rollback:** the folded terms only exist for documents indexed by a binary with this patch. Old documents keep matching as before until `StoreMaintenance` `reindexAccounts`. Document encoding and key layout are unchanged, so rolling back to a binary without it is safe.
+     - **When to re-check it:** if upstream changes the tokenizer, the term groups in `leaf.rs`, the indexer in `term.rs` (`AccountIndexer`), `search_snippet.rs` or the stemmer.
 
    Use `git -c commit.gpgsign=false cherry-pick ...`. Not ported to 1.0, don't bring them back: the `receivedAt` sort fixes (PR #25; 1.0 sorts from the message cache), the `SnippetConcurrency` property and its discriminant moves, `fix: correct total count with collapseThreads` (upstream fixed it in v0.16.12) and the rust-s3 pin (upstream moved to rust-s3 0.38.0 in v0.16.26).
 4. **0.16 only (history): validate the `Property` enum.** On 0.16 the SearchSnippet patch added `Property::SnippetConcurrency` with a hardcoded discriminant, and upstream variants in the same range auto-merged into **two variants with the same number** without any conflict marker. The 1.x patch has no property, so skip this step on 1.x; on 1.x, check instead that `SNIPPET_BLOB_CONCURRENCY` / `SNIPPET_PARALLEL_MAX_BYTES` / `SNIPPET_MAX_MESSAGE_BYTES` survived the cherry-pick and that upstream did not change the per-download memory reservation they are sized against. The 0.16 check was:
@@ -215,7 +220,27 @@ The bump after `v1.0.1-databanx-1` goes straight to v1.1.0, so the upgrade notes
   - 0 `x:OAuthGrant`;
   - roles unchanged (User 235, Admin 641), so `STALWART_UPDATE_ROLE_PERMISSIONS` never ran, not on 1.1.0 either.
 - **Saved under `/opt/stalwart-v1/bkp-v1.2.1-swap-20261128-221206/`:** the `config.json` and the `x:Role/get` export.
-- **Still pending:** start once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` after the observation period (it ends the rollback to 1.1.0), then set `PRIOR_TAG` below to `v1.2.1-databanx-1` for the next bump.
+- **Still pending:** start once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` after the observation period (it ends the rollback to 1.1.0), then set `PRIOR_TAG` below for the next bump (it names `v1.2.1-databanx-2` since 2026-12-02).
+
+**Result of the v1.2.1-databanx-2 swap (2026-12-02 01:04:40 UTC).**
+- **Build and review:**
+  - Tree `0f95c9d88` is `v1.2.1-databanx-1` plus PRs #32 and #33. `git diff v1.2.1-databanx-1 0f95c9d88 -- crates Cargo.toml Cargo.lock resources .cargo` shows only their 16 files.
+  - Docker `stalwart-builder-arm64`, 14m39s.
+  - Review gate: **approve** (2026-12-02, independent agent).
+- **Downtime and boot:** 4.2 s from `stop` to 7 listeners, `NRestarts=0`. The only WARN was the usual `registry.build-warning`; the `store.blob-missing-marker` lines that follow come from indexing legacy blobs.
+- **Settings:** `x:Search.defaultLanguage` was already `pt-BR`.
+- **Reindex:**
+  - Started at 01:05:59 UTC with `x:Task/set` `{"@type":"StoreMaintenance","maintenanceType":"reindexAccounts"}`, one task per account spread over 300 s.
+  - The old index stays in place while documents are re-queued, so search keeps working; documents not yet reprocessed just lack the folded terms.
+  - Mail that arrives meanwhile goes to the end of its account's queue: the queue key is (index, account, document id, `created_at`), read in ascending order within an account, so in a large account it is searchable only once that account is done.
+- **Reindex speed:**
+  - With the default `x:Search.maxConcurrentIndexTasks` = 5: about 6 batches of 100 per minute, the time spent waiting on R2 with the CPU idle.
+  - Raised to 15 at 10:05 UTC: about 16 batches per minute. **The index queue manager reads this value only at startup** (`spawn_index_queue_manager`), so the change needed a restart (3.1 s).
+  - `stalwart_search_index_pending_email` never goes much past 250,000: the scan stops after reading 250,000 queue entries (`MAX_PENDING_SCAN`), and entries are not distinct emails, so a value near 250,000 means the cap was hit. `stalwart_search_index_batch_indexed_total` resets on every restart.
+- **Measured in production** (account with ~350k messages, through the webmail):
+  - Quoted `"nota fiscal"` went from 13–17 s and 503 to 313–366 ms.
+  - With the webmail's "unread first" sort (`hasKeyword $seen` before `receivedAt`) it is still 12.9–15 s and 503, because `Plan::walk_order` only takes an empty sort or `[receivedAt]`. The fix goes in the webmail (no unread-first sort when the search has text).
+- **Still pending:** the `STALWART_UPDATE_ROLE_PERMISSIONS` item above carries over; it was not checked on this swap.
 
 ## Review gate (required before the PR and before production)
 
@@ -265,7 +290,7 @@ With a single host, the swap takes e-mail down (SMTP/IMAP/JMAP) for the seconds 
 ```
 # Run on mx1.
 TS=$(date +%Y%m%d-%H%M%S)
-PRIOR_TAG=v1.1.0-databanx-1   # whatever version you're replacing
+PRIOR_TAG=v1.2.1-databanx-2   # whatever version you're replacing (the one in production)
 BIN=/opt/stalwart-v1/bin/stalwart
 
 sudo cp -p $BIN $BIN.bak-${PRIOR_TAG}-${TS}

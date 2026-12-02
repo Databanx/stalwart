@@ -8,8 +8,29 @@ use super::{JmapValue, date_value};
 use crate::message::metadata::{HeaderId, HeaderList, HeaderView, RawMessage};
 use jmap_proto::object::email::{EmailProperty, HeaderForm, HeaderProperty};
 use jmap_tools::{Map, Value};
-use mail_parser::{AddressList, HeaderForm as ParseForm, HeaderValue, Mailbox, ParsedValue};
+use mail_parser::{
+    AddressList, Charset, HeaderForm as ParseForm, HeaderValue, Mailbox, ParsedValue,
+};
 use std::{borrow::Cow, ops::Range, str::from_utf8};
+
+/// Databanx fork: header bytes as text, keeping the valid UTF-8 runs and
+/// reading every other byte as Windows-1252, the rule the patched
+/// mail-parser applies to the parsed forms (patches/README.md), so the Raw
+/// and Text forms show the same characters. RFC 8621 section 4.1.2.1 asks
+/// for U+FFFD in the Raw form, as a SHOULD.
+fn lossy_text(bytes: &[u8]) -> Cow<'_, str> {
+    match from_utf8(bytes) {
+        Ok(text) => Cow::Borrowed(text),
+        Err(_) => {
+            let mut text = String::with_capacity(bytes.len() * 2);
+            for chunk in bytes.utf8_chunks() {
+                text.push_str(chunk.valid());
+                Charset::Windows1252.decode_append(chunk.invalid(), &mut text);
+            }
+            Cow::Owned(text)
+        }
+    }
+}
 
 pub trait FieldSource<'s>: Copy {
     fn field(self, range: Range<usize>) -> Option<&'s [u8]>;
@@ -84,7 +105,7 @@ impl HeaderList<'_> {
                         Map::with_capacity(2)
                             .with_key_value(
                                 EmailProperty::Name,
-                                String::from_utf8_lossy(header.raw_name_in(field)),
+                                lossy_text(header.raw_name_in(field)),
                             )
                             .with_key_value(
                                 EmailProperty::Value,
@@ -123,10 +144,10 @@ impl<'s> HeaderBytes<'s> {
             let kept: Vec<u8> = raw.iter().copied().filter(|&byte| byte != 0).collect();
             Cow::Owned(
                 String::from_utf8(kept)
-                    .unwrap_or_else(|err| String::from_utf8_lossy(err.as_bytes()).into_owned()),
+                    .unwrap_or_else(|err| lossy_text(err.as_bytes()).into_owned()),
             )
         } else {
-            String::from_utf8_lossy(raw)
+            lossy_text(raw)
         }
     }
 
@@ -235,5 +256,90 @@ impl<'s> HeaderBytes<'s> {
             .and_then(|bytes| from_utf8(bytes).ok())
             .filter(|borrowed| *borrowed == text)
             .map_or_else(|| Cow::Owned(text.to_owned()), Cow::Borrowed)
+    }
+}
+
+/// Databanx fork: raw 8-bit headers that are not UTF-8 read as Windows-1252
+/// in the stored envelope and in every JMAP header form. Fails if the
+/// `[patch.crates-io]` entries for mail-parser and encodify are dropped.
+#[cfg(test)]
+mod raw_8bit_tests {
+    use super::HeaderBytes;
+    use crate::message::metadata::{ExtraHeaders, MessageMetadata, Str};
+    use jmap_proto::object::email::{EmailProperty, HeaderForm};
+    use jmap_tools::Key;
+    use mail_parser::MessageParser;
+    use types::blob_hash::BlobHash;
+
+    const MESSAGE: &[u8] = b"From: Jo\xe3o Ara\xfajo <joao@example.com>\r\n\
+        Subject: Solicita\xe7\xe3o de Cota\xe7\xe3o\r\n\
+        X-Ref: \x93Proposta\x94 \x96 revis\xe3o\r\n \x97 \x80 1.200\r\n\
+        Content-Type: text/plain; charset=iso-8859-1\r\n\
+        \r\n\
+        Segue a cota\xe7\xe3o.\r\n";
+
+    fn field(name: &str) -> &'static [u8] {
+        let start = MESSAGE
+            .windows(name.len() + 1)
+            .position(|window| window.strip_suffix(b":") == Some(name.as_bytes()))
+            .expect("header present")
+            + name.len()
+            + 1;
+        let end = MESSAGE[start..]
+            .windows(3)
+            .position(|window| window[..2] == *b"\r\n" && window[2] != b' ')
+            .expect("header end")
+            + start
+            + 2;
+        &MESSAGE[start..end]
+    }
+
+    fn text(form: HeaderForm, name: &str) -> String {
+        HeaderBytes(field(name))
+            .jmap_value(form)
+            .into_string()
+            .expect("string value")
+            .into_owned()
+    }
+
+    #[test]
+    fn stored_envelope_reads_latin1_subject_and_name() {
+        let message = MessageParser::new().parse(MESSAGE).expect("parses");
+        let built = MessageMetadata::build(&message, &ExtraHeaders::default(), BlobHash::default());
+        let metadata = &built.metadata;
+        let pooled = |text: Str| -> &str {
+            let start = text.start as usize;
+            &metadata.strings[start..start + text.len as usize]
+        };
+        let envelope = &metadata.messages[0].envelope;
+        assert_eq!(pooled(envelope.subject), "Solicitação de Cotação");
+        let from = &metadata.addresses[envelope.from.entries.start as usize];
+        assert_eq!(pooled(from.name), "João Araújo");
+        assert_eq!(pooled(from.address), "joao@example.com");
+    }
+
+    #[test]
+    fn jmap_header_forms_read_windows_1252() {
+        assert_eq!(text(HeaderForm::Text, "Subject"), "Solicitação de Cotação");
+        assert_eq!(text(HeaderForm::Raw, "Subject"), " Solicitação de Cotação");
+        assert_eq!(
+            text(HeaderForm::Text, "X-Ref"),
+            "\u{201c}Proposta\u{201d} \u{2013} revisão \u{2014} \u{20ac} 1.200"
+        );
+        assert_eq!(
+            text(HeaderForm::Raw, "X-Ref"),
+            " \u{201c}Proposta\u{201d} \u{2013} revisão\r\n \u{2014} \u{20ac} 1.200"
+        );
+        let addresses = HeaderBytes(field("From")).jmap_value(HeaderForm::Addresses);
+        let sender = &addresses.as_array().expect("address list")[0];
+        let name = sender
+            .as_object_and_get(&Key::Property(EmailProperty::Name))
+            .and_then(|name| name.as_str())
+            .expect("display name");
+        assert_eq!(name, "João Araújo");
+        assert_eq!(
+            HeaderBytes(b" caf\xc3\xa9 \x00e \xe9\x81").raw_text(),
+            " café e é\u{fffd}"
+        );
     }
 }

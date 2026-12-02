@@ -242,9 +242,10 @@ mod tests {
         },
     };
 
+    // Databanx fork: these were U+FFFD; bytes that are not UTF-8 read as Windows-1252.
     const EDGE_CASES: &[Case] = &[
-        (b"caf\xc3\xa9, x\xff\n", Some(&["caf\u{e9}", "x\u{fffd}"])),
-        (b"a\xc3\n \xa9b\n", Some(&["a\u{fffd} \u{fffd}b"])),
+        (b"caf\xc3\xa9, x\xff\n", Some(&["caf\u{e9}", "x\u{ff}"])),
+        (b"a\xc3\n \xa9b\n", Some(&["a\u{c3} \u{a9}b"])),
     ];
 
     fn parse(input: &[u8]) -> Items {

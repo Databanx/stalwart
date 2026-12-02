@@ -147,9 +147,10 @@ mod tests {
 
     #[test]
     fn decided_rules() {
+        // Databanx fork: these were U+FFFD; bytes that are not UTF-8 read as Windows-1252.
         let cases: [(&[u8], Option<&str>); 2] = [
-            (b" caf\xe9 \xff\n", Some("caf\u{fffd} \u{fffd}")),
-            (b" caf\xe9\r\n \xffx\r\n", Some("caf\u{fffd} \u{fffd}x")),
+            (b" caf\xe9 \xff\n", Some("caf\u{e9} \u{ff}")),
+            (b" caf\xe9\r\n \xffx\r\n", Some("caf\u{e9} \u{ff}x")),
         ];
         for (input, expected) in cases {
             assert_eq!(
@@ -159,6 +160,76 @@ mod tests {
                 String::from_utf8_lossy(input)
             );
         }
+    }
+
+    /// Databanx fork: raw 8-bit headers that are not UTF-8 read as
+    /// Windows-1252 in every shape and header form, not as U+FFFD.
+    #[test]
+    fn reads_raw_8bit_headers_as_windows_1252() {
+        for (input, expected) in [
+            (
+                &b" Solicita\xe7\xe3o de Cota\xe7\xe3o\r\n"[..],
+                "Solicitação de Cotação",
+            ),
+            (
+                b" Solicita\xe7\xe3o\r\n de Cota\xe7\xe3o\r\n",
+                "Solicitação de Cotação",
+            ),
+            (
+                b" Re: =?iso-8859-1?q?Cota=E7=E3o?= n\xba 12\r\n",
+                "Re: Cotação nº 12",
+            ),
+            (
+                b" \x93Proposta\x94 \x96 revis\xe3o \x97 \x80 1.200\r\n",
+                "\u{201c}Proposta\u{201d} \u{2013} revisão \u{2014} \u{20ac} 1.200",
+            ),
+            (
+                b" \x93Proposta\x94\r\n \x96 revis\xe3o\r\n",
+                "\u{201c}Proposta\u{201d} \u{2013} revisão",
+            ),
+            (b" caf\xc3\xa9 e \xe9\r\n", "café e é"),
+            (b" x\x81y\r\n", "x\u{fffd}y"),
+        ] {
+            assert_eq!(parse(input).as_deref(), Some(expected), "{input:?}");
+            assert_eq!(reference(input).as_deref(), Some(expected), "{input:?}");
+        }
+
+        let message = MessageParser::new()
+            .parse(
+                &b"From: Jo\xe3o Ara\xfajo <joao@example.com>\r\n\
+                   To: \"Gest\xe3o \x96 Compras\" <compras@example.com>\r\n\
+                   Subject: Solicita\xe7\xe3o de Cota\xe7\xe3o\r\n\
+                   Content-Type: multipart/mixed; boundary=\"b\"\r\n\
+                   \r\n\
+                   --b\r\n\
+                   Content-Type: text/plain; charset=iso-8859-1\r\n\
+                   \r\n\
+                   Segue a cota\xe7\xe3o.\r\n\
+                   --b\r\n\
+                   Content-Type: application/pdf; name=\"Cota\xe7\xe3o \x93final\x94.pdf\"\r\n\
+                   Content-Disposition: attachment; filename=\"Cota\xe7\xe3o \x93final\x94.pdf\"\r\n\
+                   \r\n\
+                   %PDF\r\n\
+                   --b--\r\n"[..],
+            )
+            .expect("parses");
+        assert_eq!(message.subject(), Some("Solicitação de Cotação"));
+        let from = message.from().expect("from");
+        let sender = from.first().expect("sender");
+        assert_eq!(sender.name(), Some("João Araújo"));
+        assert_eq!(sender.address(), Some("joao@example.com"));
+        let to = message.to().expect("to");
+        assert_eq!(
+            to.first().and_then(|mailbox| mailbox.name()),
+            Some("Gestão \u{2013} Compras")
+        );
+        assert_eq!(
+            message
+                .attachments()
+                .next()
+                .and_then(|part| part.attachment_name()),
+            Some("Cotação \u{201c}final\u{201d}.pdf")
+        );
     }
 
     #[test]

@@ -90,9 +90,10 @@ pub(crate) mod tests {
     pub(crate) type Items = Option<Vec<String>>;
     pub(crate) type Case = (&'static [u8], Option<&'static [&'static str]>);
 
+    // Databanx fork: these were U+FFFD; bytes that are not UTF-8 read as Windows-1252.
     const EDGE_CASES: &[Case] = &[
-        (b"<a\xff@b>\n", Some(&["a\u{fffd}@b"])),
-        (b"x\xff <\n", Some(&["x\u{fffd}"])),
+        (b"<a\xff@b>\n", Some(&["a\u{ff}@b"])),
+        (b"x\xff <\n", Some(&["x\u{ff}"])),
     ];
 
     pub(crate) fn items(value: HeaderValue<'_>) -> Items {
@@ -161,6 +162,7 @@ pub(crate) mod tests {
             FieldCtx::new(source, &mut data).parse_id(36..source.len()),
             Value::TextList(_)
         ));
-        assert_eq!(data.strings, "x\u{fffd}@y");
+        // Databanx fork: was "x\u{fffd}@y".
+        assert_eq!(data.strings, "x\u{ff}@y");
     }
 }

@@ -7,7 +7,7 @@
 | `encodify` | 1.0.3 | `ab7f638cb35e10aa08efd439d11ddcbeef7d52dd987c4956a6ff2cc1061020f3` |
 | `mail-parser` | 1.0.2 | `2e57f7caaeb0071026b4be388c81e9c253853d9ed072a3061d425ef1c1b1b569` |
 
-The commit `vendor: pristine encodify 1.0.3 and mail-parser 1.0.2 from crates.io` holds the tarballs unchanged (only cargo's `.cargo-ok` marker left out). Every fork change comes after it and is marked `Databanx fork` in the code, so `git diff <that commit> -- patches` shows the whole patch.
+The commit `vendor: pristine encodify 1.0.3 and mail-parser 1.0.2 from crates.io` holds the tarballs unchanged (only cargo's `.cargo-ok` marker left out). Every fork change comes after it, so `git diff <that commit> -- patches` shows the whole patch. Code changes are marked `Databanx fork`; the JSON fixtures `mail-parser/resources/eml/regressions/header-views*.json` cannot carry a comment and changed without one.
 
 ## Raw 8-bit headers read as Windows-1252
 
@@ -21,7 +21,9 @@ The patched crates keep every valid UTF-8 run and read each byte outside them as
 
 `crates/email/src/message/jmap/header.rs` (`lossy_text`) applies the same rule to the JMAP Raw form and to the header names in `headers`. Its `raw_8bit_tests` fail if these patches stop being applied.
 
-Charsets that are declared but wrong (`=?utf-8?q?Cota=E7=E3o?=`, or a body labelled UTF-8 that is Latin-1) are not covered and still give U+FFFD.
+The fallback is always Windows-1252, never the charset the message declares. That is right for ISO-8859-1 and Windows-1252 senders. A raw ISO-8859-15 `€` (0xA4) reads `¤`, and raw headers in other legacy charsets (ISO-8859-2, KOI8-R, Shift_JIS) come out as Latin mojibake instead of U+FFFD.
+
+Charsets that are declared but wrong are not covered. In Stalwart an encoded word such as `=?utf-8?q?Cota=E7=E3o?=` still gives U+FFFD, because mail-parser decodes encoded words with its own charset decoders. encodify's public `rfc2047::utf8_charset` does fall back to Windows-1252 now, but nothing in the workspace calls it. A body labelled UTF-8 that is really Latin-1 is not covered either.
 
 ## Tests
 

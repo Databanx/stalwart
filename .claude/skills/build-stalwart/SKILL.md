@@ -228,7 +228,7 @@ The bump after `v1.0.1-databanx-1` goes straight to v1.1.0, so the upgrade notes
   - 0 `x:OAuthGrant`;
   - roles unchanged (User 235, Admin 641), so `STALWART_UPDATE_ROLE_PERMISSIONS` never ran, not on 1.1.0 either.
 - **Saved under `/opt/stalwart-v1/bkp-v1.2.1-swap-20261128-221206/`:** the `config.json` and the `x:Role/get` export.
-- **Still pending:** start once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` after the observation period (it ends the rollback to 1.1.0), then set `PRIOR_TAG` below for the next bump (it names `v1.2.1-databanx-2` since 2026-12-02).
+- **Still pending:** start once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` after the observation period (it ends the rollback to 1.1.0), then set `PRIOR_TAG` below for the next bump (it names `v1.2.1-databanx-3` since 2026-12-03).
 
 **Result of the v1.2.1-databanx-2 swap (2026-12-02 01:04:40 UTC).**
 - **Build and review:**
@@ -249,6 +249,13 @@ The bump after `v1.0.1-databanx-1` goes straight to v1.1.0, so the upgrade notes
   - Quoted `"nota fiscal"` went from 13–17 s and 503 to 313–366 ms.
   - With the webmail's "unread first" sort (`hasKeyword $seen` before `receivedAt`) it is still 12.9–15 s and 503, because `Plan::walk_order` only takes an empty sort or `[receivedAt]`. The fix goes in the webmail (no unread-first sort when the search has text).
 - **Still pending:** the `STALWART_UPDATE_ROLE_PERMISSIONS` item above carries over; it was not checked on this swap.
+
+**Result of the v1.2.1-databanx-3 swap (2026-12-03 12:17:55 UTC).**
+- **Build and review:** tag `v1.2.1-databanx-3` on tree `b34105b63` (`v1.2.1-databanx-2` plus PR #35, the raw 8-bit header patch). Docker `stalwart-builder-arm64`, 17m09s, sha256 `3d7e7995…`. Review gate: **approve** (2026-12-02, independent agent). The code is identical to the merge on `main` (`6044ca246`), and the binary on `mx1` matched the tag message.
+- **Downtime and boot:** 1.1 s between `stop` and `start`, 7 listeners 3 s later, `NRestarts=0`. The only WARN was the usual `registry.build-warning`, with no ERROR and no `auth.error`. Within the first minute the log showed `auth.success`, `message-ingest.ham` and `jmap-append`; the webmail `/up` returned 200.
+- **Checked in production without touching mail:** a test message was uploaded to the admin account `d333333` and run through `Email/parse`, which stores no Email. A Latin-1 subject came back as `Solicitação de Cotação`, and display names and the attachment name came out right; a folded Windows-1252 subject came back with curly quotes, dashes and `€`.
+- **Backup:** `/opt/stalwart-v1/bin/stalwart.bak-v1.2.1-databanx-2-20261203-121754`. Rolling back to `-databanx-2` is a plain binary swap (same version, no registry change).
+- **Not done:** no reindex. Old mail keeps U+FFFD in its envelope, and only subject search would improve with an `AccountMaintenance` `reindex` of the affected accounts.
 
 ## Review gate (required before the PR and before production)
 
@@ -298,7 +305,7 @@ With a single host, the swap takes e-mail down (SMTP/IMAP/JMAP) for the seconds 
 ```
 # Run on mx1.
 TS=$(date +%Y%m%d-%H%M%S)
-PRIOR_TAG=v1.2.1-databanx-2   # whatever version you're replacing (the one in production)
+PRIOR_TAG=v1.2.1-databanx-3   # whatever version you're replacing (the one in production)
 BIN=/opt/stalwart-v1/bin/stalwart
 
 sudo cp -p $BIN $BIN.bak-${PRIOR_TAG}-${TS}

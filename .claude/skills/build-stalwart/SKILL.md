@@ -39,10 +39,12 @@ Meilisearch (the FTS backend on 0.16) is no longer used. Its client is compiled 
 So the build is:
 
 ```
-cargo build --release \
+cargo build --release -p stalwart \
     --no-default-features \
     --features "foundationdb s3 redis enterprise"
 ```
+
+`-p stalwart` is required since v1.2.3: the optional dependencies of `store` became `dep:` entries, so `--features foundationdb` at the workspace root fails with `package store does not have feature foundationdb`. Upstream's changelog says the root form used to link `libfdb_c` as well (through `store`'s implicit `foundationdb` feature); our v1.2.1 binaries showed 0 `libfdb_c` strings, so check `ldd`/`strings` if that ever matters.
 
 (`JEMALLOC_SYS_WITH_LG_PAGE=16` must be in the environment — the builder image sets it; see below.)
 
@@ -102,7 +104,7 @@ docker run --rm --name stalwart-build \
   -v stalwart-target:/target \
   -e CARGO_TARGET_DIR=/target \
   stalwart-builder-arm64 \
-  bash -xc 'cargo build --release --no-default-features --features "foundationdb s3 redis enterprise"'
+  bash -xc 'cargo build --release -p stalwart --no-default-features --features "foundationdb s3 redis enterprise"'
 ```
 
 The `bash -x` wrapper echoes the cargo command into the build log, so the review gate can confirm the feature set from the log instead of inferring it from the compiled crates (the v0.16.27 review had to infer it).

@@ -5,9 +5,9 @@
 | Crate | Version | crates.io tarball sha256 |
 |---|---|---|
 | `encodify` | 1.0.3 | `ab7f638cb35e10aa08efd439d11ddcbeef7d52dd987c4956a6ff2cc1061020f3` |
-| `mail-parser` | 1.0.2 | `2e57f7caaeb0071026b4be388c81e9c253853d9ed072a3061d425ef1c1b1b569` |
+| `mail-parser` | 1.0.4 | `d8327f86a65209fd5f54006de983f5ee116135a85e6e529442c069adc098ae21` |
 
-The commit `vendor: pristine encodify 1.0.3 and mail-parser 1.0.2 from crates.io` holds the tarballs unchanged (only cargo's `.cargo-ok` marker left out). Every fork change comes after it, so `git diff <that commit> -- patches` shows the whole patch. Code changes are marked `Databanx fork`; the JSON fixtures `mail-parser/resources/eml/regressions/header-views*.json` cannot carry a comment and changed without one.
+The commits `vendor: pristine encodify 1.0.3 and mail-parser 1.0.2 from crates.io` and `vendor: pristine mail-parser 1.0.4 from crates.io` (the v1.2.3 bump) hold the tarballs unchanged (only cargo's `.cargo-ok` marker left out). Every fork change comes after the second one, so `git diff <the 1.0.4 commit> -- patches` shows the whole patch. Code changes are marked `Databanx fork`; the JSON fixtures `mail-parser/resources/eml/regressions/header-views*.json` cannot carry a comment and changed without one.
 
 ## Raw 8-bit headers read as Windows-1252
 

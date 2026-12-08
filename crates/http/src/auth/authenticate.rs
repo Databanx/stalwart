@@ -57,7 +57,8 @@ impl Authenticator for Server {
                         http_cache.credential_id,
                         http_cache.token_scope,
                         session.remote_ip,
-                    )?;
+                    )?
+                    .with_revocation_epoch(epoch);
 
                     if access_token.revision() == http_cache.revision {
                         // Enforce authenticated rate limit
@@ -87,7 +88,6 @@ impl Authenticator for Server {
                     trc::AuthEvent::Error
                         .into_err()
                         .details("Failed to decode Basic auth request.")
-                        .id(CompactString::from(token))
                         .caused_by(trc::location!())
                 })?
             } else if mechanism.eq_ignore_ascii_case("bearer") {
@@ -107,7 +107,7 @@ impl Authenticator for Server {
                 return Err(trc::AuthEvent::Error
                     .into_err()
                     .reason("Unsupported authentication mechanism.")
-                    .details(CompactString::from(token))
+                    .details(CompactString::from(mechanism))
                     .caused_by(trc::location!()));
             };
 

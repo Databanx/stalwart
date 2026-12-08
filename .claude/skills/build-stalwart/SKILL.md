@@ -269,6 +269,16 @@ The bump after `v1.0.1-databanx-1` goes straight to v1.1.0, so the upgrade notes
 - **Archiving (1.2.3):** `archiveDeletedItemsFor` is renamed `archiveDeletedEmailsFor` and covers email only. Stored values are kept; JSON or scripts using the old name must change.
 - **Rollback to v1.2.1-databanx-3:** no new `Permission` (max id 683 on both), registry blocks are length-prefixed, and the new enums (`MtaRelayAuthType`, `DkimRsaKeySize`, `BlobStoreType::Mirrored`, backup tasks, `TlsClient*`) are only written if those features are configured. Do not use the new features during the observation window.
 
+### Deploy notes for v1.2.1 → v1.2.4 (read on 2026-12-08)
+
+v1.2.3-databanx-1 was built and merged but never deployed: v1.2.4 came out the same day and replaced it. Everything in the v1.2.3 notes above still applies, except the relay route item:
+
+- **Relay routes — the reason we skipped 1.2.3:** production sends **all** outbound mail through the relay route `ses` (`x:MtaOutboundStrategy` `route` → `else 'ses'`, ~1,000 deliveries a day), and on 1.2.1 it stores `authUsername`/`authSecret`. 1.2.3 drops those fields when reading the route, so SES would answer 5xx and the queue would **bounce** mail (permanent failure, not a retry). The secret cannot be read back over JMAP (`x:MtaRoute/get` returns a 4-character mask). 1.2.4 adds a one-time configuration migration at startup (`crates/common/src/manager/migrate/v1.rs`, `relay_auth`) that moves a complete legacy username + secret into `auth: Basic`, guarded by a cluster lock and stamped with `CONFIG_VERSION = 1`. After the swap, check `x:MtaRoute/get` shows `auth.@type = Basic` for `ses` and that the log has the `Configuration migrated from version 0 to 1` line and SES deliveries (`email-smtp.sa-east-1`) succeed.
+- **The rest of the 1.2.4 migration** moves Enterprise/tenant/domain logos to branding and drops the calendar `emailTemplate`/`template`/`httpRsvpTemplate` overrides. Production has no logos (11 tenants, 20 domains, Enterprise all empty) and the templates are null, so only the `ses` route is rewritten.
+- **Permissions:** `Permission` grows from 683 to 690 (branding, messaging gateways). Do **not** set `STALWART_UPDATE_ROLE_PERMISSIONS` unless the branding/alert features are wanted; without it the roles are not touched and a rollback stays clean.
+- **WebUI 2.2.0** is only needed for the branding settings; not a deploy blocker.
+- **Rollback to v1.2.1-databanx-3:** after the migration the `ses` route is stored in the new format, so 1.2.1 reads it **without a password** and outbound mail bounces. A rollback must re-enter `authUsername`/`authSecret` on 1.2.1 right after the binary swap (`x:MtaRoute/set` + `x:Action` `ReloadSettings`), with `PauseMtaQueue` first and `ResumeMtaQueue` after. Keep the SES SMTP secret in a root-only file on `mx1` for the observation window (it cannot be read from the registry). Groupware claim keys (folder names, UIDs) written by 1.2.4 are ignored by 1.2.1.
+
 ## Review gate (required before the PR and before production)
 
 Decided 2026-10-15: every bump gets an **independent review agent** — the session that did the bump does not review its own work. Run it twice:

@@ -42,6 +42,11 @@ impl<'x> Context<'x> {
         self.has_changes = true;
 
         let body = self.eval_value(script, replace.replacement)?.into_string();
+        // Databanx fork: the entity's header block may only describe the content.
+        let body = match replace.mime.then(|| mime_entity_safe(&body)).flatten() {
+            Some(safe) => safe.into(),
+            None => body,
+        };
         let body = self.intern_cow(body);
         let has_subject = replace.subject.tag != tag::NONE;
         let has_from = replace.from.tag != tag::NONE;
@@ -366,4 +371,46 @@ pub(crate) fn make_test_boundary() -> String {
 #[cfg(all(test, stalwart_tests))]
 pub(crate) fn reset_test_boundary() {
     COUNTER.with(|c| c.replace(0));
+}
+
+/// Databanx fork: the MIME entity given to `replace :mime` or `vacation :mime` is written as is
+/// right below the message's own header fields, so any field in it becomes a header of the
+/// message (`Authentication-Results`, `Received-SPF`, `Return-Path`, `From`...). Only the
+/// fields that describe the content (`Content-*` and `MIME-Version`) are kept, followed by the
+/// blank line that ends the header block and the entity's body.
+///
+/// Returns `None` when the entity is already safe, so the caller keeps its own copy.
+pub(crate) fn mime_entity_safe(entity: &str) -> Option<String> {
+    let line_break = if entity.contains('\r') { "\r\n" } else { "\n" };
+    let Some(message) = MessageParser::new().parse_headers(entity) else {
+        // No header field and no blank line: all of it is the body.
+        return Some(format!("{line_break}{entity}"));
+    };
+    let part = message.root_part();
+    let body_start = (part.offset_body() as usize).min(entity.len());
+
+    let mut safe = String::with_capacity(entity.len() + line_break.len());
+    for header in part.headers() {
+        if is_mime_entity_header(header.raw_name())
+            && let Some(field) =
+                entity.get(header.offset_field() as usize..header.offset_end() as usize)
+        {
+            safe.push_str(field);
+            if !field.ends_with('\n') {
+                safe.push_str(line_break);
+            }
+        }
+    }
+    safe.push_str(line_break);
+    safe.push_str(entity.get(body_start..).unwrap_or_default());
+
+    (safe != entity).then_some(safe)
+}
+
+fn is_mime_entity_header(name: &str) -> bool {
+    name.eq_ignore_ascii_case("MIME-Version")
+        || name
+            .as_bytes()
+            .get(..8)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"Content-"))
 }

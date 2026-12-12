@@ -6,6 +6,7 @@
 
 use super::super::tests::TestResult;
 use super::action_editheader::RemoveCrLf;
+use super::action_mime::mime_entity_safe;
 use crate::runtime::platform;
 use crate::{
     Context, Envelope, Sieve,
@@ -253,6 +254,16 @@ impl<'x> Context<'x> {
             vacation_subject = self.runtime.vacation_default_subject.as_ref().into();
         }
         let vacation_body = self.eval_value(script, vacation.reason)?.into_string();
+        // Databanx fork: with :mime the entity's header block follows the reply's own header
+        // fields, so it may only describe the content.
+        let vacation_body = match vacation
+            .mime
+            .then(|| mime_entity_safe(&vacation_body))
+            .flatten()
+        {
+            Some(safe) => Cow::Owned(safe),
+            None => vacation_body,
+        };
         let message_len = vacation_body.len()
             + vacation_from.len()
             + vacation_to_full.map_or(vacation_to.len(), |t| t.len())

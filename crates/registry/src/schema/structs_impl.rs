@@ -71743,6 +71743,10 @@ impl Default for SieveUserInterpreter {
                 "Original-From".to_string(),
                 "Received".to_string(),
                 "Auto-Submitted".to_string(),
+                // Databanx fork: trace fields only the receiving MTA may write.
+                "Authentication-Results".to_string(),
+                "Received-SPF".to_string(),
+                "Return-Path".to_string(),
             ]),
             default_subject: "Automated reply".to_string(),
             default_subject_prefix: "Auto: ".to_string(),

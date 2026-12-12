@@ -228,6 +228,8 @@ impl<'x> Context<'x> {
                 | HeaderName::ResentSender
                 | HeaderName::ResentDate
                 | HeaderName::ResentMessageId => (),
+                // Databanx fork: hfields obey the protected header list, like editheader.
+                header if self.runtime.protected_headers.contains(header) => (),
                 _ => {
                     message.extend_from_slice(header.as_str().as_bytes());
                     message.extend_from_slice(b": ");

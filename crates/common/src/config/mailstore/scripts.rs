@@ -154,6 +154,11 @@ impl Scripting {
             .with_cpu_limit(trusted.max_cpu_cycles as usize)
             .with_max_nested_includes(trusted.max_nested_includes as usize)
             .with_max_received_headers(trusted.max_received_headers as usize);
+        // Databanx fork: user scripts never write these trace fields, whatever the
+        // protectedHeaders setting says (editheader, enclose and notify hfields obey this list).
+        for header in ["Authentication-Results", "Received-SPF", "Return-Path"] {
+            untrusted_runtime.set_protected_header(header);
+        }
         trusted_runtime.set_local_hostname(local_hostname.clone());
         untrusted_runtime.set_local_hostname(local_hostname);
 

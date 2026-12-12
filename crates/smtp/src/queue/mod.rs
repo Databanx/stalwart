@@ -23,6 +23,8 @@ use store::write::{ArchiveCompression, Compression, Dictionary, now};
 use types::blob_hash::BlobHash;
 use utils::DomainPart;
 
+// Databanx fork: client-supplied authentication headers never reach the queue.
+pub mod auth_headers;
 pub mod dsn;
 pub mod encrypt;
 pub mod lease;

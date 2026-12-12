@@ -9,6 +9,7 @@ use super::{
     Recipient, Schedule, eval_strategy,
 };
 use crate::inbound::dkim::{DkimSign, SignedMessage};
+use crate::queue::auth_headers::remove_client_auth_headers;
 use crate::queue::encrypt::{OutboundEncryption, QueueEncryption};
 use crate::queue::lease::{Attempt, Backoff, FinalWrite, QueueLease};
 use crate::queue::quota::{QuotaReservation, ReleasedQuota};
@@ -419,6 +420,8 @@ pub(crate) struct QueueParams<'x, 'y> {
     pub encrypted_recipients: Vec<u64>,
     pub dkim2_signed: bool,
     pub quotas: Vec<QuotaReservation>,
+    // Databanx fork: the header prefix carries our own Authentication-Results.
+    pub has_own_auth_results: bool,
     pub original_raw_message: Option<&'x [u8]>,
     pub original_authenticated_message: Option<&'x AuthenticatedMessage<'x>>,
     pub dkim2_verified: Option<&'x Dkim2Output<'x>>,
@@ -432,7 +435,25 @@ pub(crate) struct QueueParams<'x, 'y> {
 
 impl MessageWrapper {
     #[must_use]
-    pub(crate) async fn queue<'x, 'y>(mut self, mut params: QueueParams<'x, 'y>) -> QueueOutcome {
+    pub(crate) async fn queue<'x, 'y>(mut self, params: QueueParams<'x, 'y>) -> QueueOutcome {
+        // Databanx fork: every message enters the queue here (SMTP and internal submission, Sieve,
+        // DSN, MDN, reports). Unless it came in on an unauthenticated SMTP session, the client's
+        // Authentication-Results, Received-SPF and Return-Path are forged: remove them before
+        // encryption, signing and storage. The header prefix Stalwart writes is not touched.
+        let stripped_auth_headers = remove_client_auth_headers(
+            self.message.flags,
+            params.has_own_auth_results,
+            params.raw_message,
+        );
+        let mut params = params;
+        if let Some(stripped) = &stripped_auth_headers {
+            self.message.size = self
+                .message
+                .size
+                .saturating_sub((params.raw_message.len() - stripped.len()) as u64);
+            params.raw_message = stripped;
+        }
+
         // Encrypt and sign the copies of recipients with a known key
         let mut encryption = if params.server.core.email.gateway_outbound_enabled() {
             match Box::pin(params.server.encrypt_recipients(&self, &params)).await {
@@ -1314,6 +1335,7 @@ impl<'x, 'y> QueueParams<'x, 'y> {
             encrypted_recipients: Vec::new(),
             dkim2_signed: false,
             quotas: Vec::new(),
+            has_own_auth_results: false,
         }
     }
 
@@ -1360,6 +1382,11 @@ impl<'x, 'y> QueueParams<'x, 'y> {
 
     pub fn with_dkim1_only(mut self) -> Self {
         self.dkim1_only = true;
+        self
+    }
+
+    pub fn with_own_auth_results(mut self, has_own_auth_results: bool) -> Self {
+        self.has_own_auth_results = has_own_auth_results;
         self
     }
 

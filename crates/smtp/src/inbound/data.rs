@@ -578,7 +578,8 @@ impl<T: SessionStream> Session<T> {
         }
 
         // Add authentication results header
-        if self.eval_if(&dc.add_auth_results).await.unwrap_or(true) {
+        let has_own_auth_results = self.eval_if(&dc.add_auth_results).await.unwrap_or(true);
+        if has_own_auth_results {
             auth_results.write_header(&mut headers);
         }
 
@@ -928,6 +929,7 @@ impl<T: SessionStream> Session<T> {
                 QueueParams::new(raw_message, self.data.session_id, &self.server)
                     .with_train_spam(train_spam)
                     .with_raw_headers(&headers)
+                    .with_own_auth_results(has_own_auth_results)
                     .with_dkim_signers(dkim_signers)
                     .with_original_raw_message(original_message)
                     .with_original_authenticated_message(&auth_message)

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
@@ -8,9 +8,7 @@ pub(crate) mod json;
 pub mod pox;
 pub mod soap;
 
-use crate::{
-    access::restrict_data_types, cache::ExchangeCacheFetch, identity, mapi::http::endpoint_path,
-};
+use crate::{cache::ExchangeCacheFetch, identity, mapi::http::endpoint_path};
 use common::{Server, auth::AccessToken};
 use exchange_proto::{
     common::{Braces, HexCase},
@@ -124,7 +122,7 @@ impl Mailbox {
 
 pub(crate) fn has_data_access(access_token: &AccessToken) -> bool {
     let mut types = Bitmap::all();
-    restrict_data_types(access_token, &mut types);
+    access_token.restrict_data_types(&mut types);
     types.contains_any(EWS_DATA_TYPES.into_iter())
 }
 

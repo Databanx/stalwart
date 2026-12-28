@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -1205,7 +1205,7 @@ const COMMENT_FOLD: Fold<'static> = Fold {
     ..Fold::HEADER
 };
 
-fn reply_lines(text: &str) -> impl Iterator<Item = &str> {
+pub(super) fn reply_lines(text: &str) -> impl Iterator<Item = &str> {
     let mut start = 0;
     memchr2_iter(b'\r', b'\n', text.as_bytes())
         .chain(once(text.len()))

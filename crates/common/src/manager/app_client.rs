@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -333,6 +333,10 @@ fn is_reserved_url_prefix(prefix: &str) -> bool {
         "form",
         "login",
         "device",
+        "book",
+        "poll",
+        "video",
+        "rsvp",
     )
 }
 

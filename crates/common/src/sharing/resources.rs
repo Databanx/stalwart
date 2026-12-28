@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -90,6 +90,15 @@ impl GroupwareResources {
         let mut grants = self.container_acl(access_token, document_id);
         grants.intersection(&check_acls.into());
         !grants.is_empty()
+    }
+
+    pub fn has_container_grant(&self, access_token: &AccessToken, acl: Acl) -> bool {
+        self.resources_with_acls().any(|resource| {
+            resource
+                .acls()
+                .iter()
+                .any(|grant| access_token.is_member(grant.account_id) && grant.grants.contains(acl))
+        })
     }
 
     pub fn container_acl(&self, access_token: &AccessToken, document_id: u32) -> Bitmap<Acl> {

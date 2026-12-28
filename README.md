@@ -54,7 +54,7 @@ Key features:
     * Inbound throttling and filtering with granular configuration rules, sieve scripting, MTA hooks and milter integration.
     * Distributed virtual queues with delayed delivery, priority delivery, quotas, routing rules and throttling support.
     * Envelope rewriting and message modification.
-  - Microsoft Exchange (drop-in replacement for Outlook and ActiveSync clients):
+  - Microsoft Exchange protocols (Outlook and ActiveSync clients):
     * [MAPI over HTTP](https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxcmapihttp/d502edcf-0b22-42f2-8500-019f00d60245) for classic Outlook for Windows, in cached and online mode.
     * Exchange Web Services (EWS) for Outlook for Mac and Apple Mail, Calendar and Contacts.
     * [Exchange ActiveSync](https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-ashttp/4cbf28dc-2876-41c6-9d87-ba9db86cd40d) 14.1 and 16.1 for phones and tablets.
@@ -63,6 +63,9 @@ Key features:
   - Calendaring and scheduling:
     - [CalDAV](https://datatracker.ietf.org/doc/html/rfc4791) and [CalDAV Scheduling](https://datatracker.ietf.org/doc/html/rfc6638) support.
     - [JMAP for Calendars](https://datatracker.ietf.org/doc/html/draft-ietf-jmap-calendars-32) support.
+    - Booking pages for one-on-one, collective, round-robin, group and resource meetings, with schedules, approval, reminders and self-service rescheduling.
+    - Meeting polls to find a time that works for everyone, then invite the participants to the chosen time.
+    - Video meetings with Zoom, BigBlueButton, Jitsi, MiroTalk and OpenVidu rooms created automatically for bookings and polls.
   - Contact management:
     - [CardDAV](https://datatracker.ietf.org/doc/html/rfc6352) support.
     - [JMAP for Contacts](https://datatracker.ietf.org/doc/html/rfc9610) support.
@@ -138,6 +141,7 @@ Key features:
 - **Web-based administration**:
   - Dashboard with real-time statistics and monitoring.
   - Account, domain, group and mailing list management.
+  - Booking pages, bookings and meeting polls management.
   - SMTP queue management for messages and outbound DMARC and TLS reports.
   - Report visualization interface for received DMARC, TLS-RPT and Failure (ARF) reports.
   - Configuration of every aspect of the mail server.
@@ -217,4 +221,4 @@ Each file in this project contains a license notice at the top, indicating the a
 
 ## Copyright
 
-Copyright (C) 2020, Stalwart Labs LLC
+Copyright (C) 2020, Stalwart Labs

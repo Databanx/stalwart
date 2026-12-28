@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -129,6 +129,25 @@ pub enum SetErrorType {
     PrimaryKeyViolation,
     #[serde(rename = "validationFailed")]
     ValidationFailed,
+    // Stalwart scheduling errors
+    #[serde(rename = "invitationLimit")]
+    InvitationLimit,
+    #[serde(rename = "pollNotOpen")]
+    PollNotOpen,
+    #[serde(rename = "pollReminderTooSoon")]
+    PollReminderTooSoon,
+    #[serde(rename = "pollAllAnswered")]
+    PollAllAnswered,
+    #[serde(rename = "pollMailDisabled")]
+    PollMailDisabled,
+    #[serde(rename = "pollFinalizing")]
+    PollFinalizing,
+    #[serde(rename = "pollOutcomeChanged")]
+    PollOutcomeChanged,
+    #[serde(rename = "pollDeadlinePassed")]
+    PollDeadlinePassed,
+    #[serde(rename = "pollChoicePassed")]
+    PollChoicePassed,
 }
 
 impl SetErrorType {
@@ -168,6 +187,15 @@ impl SetErrorType {
             SetErrorType::InvalidForeignKey => "invalidForeignKey",
             SetErrorType::PrimaryKeyViolation => "primaryKeyViolation",
             SetErrorType::ValidationFailed => "validationFailed",
+            SetErrorType::InvitationLimit => "invitationLimit",
+            SetErrorType::PollNotOpen => "pollNotOpen",
+            SetErrorType::PollReminderTooSoon => "pollReminderTooSoon",
+            SetErrorType::PollAllAnswered => "pollAllAnswered",
+            SetErrorType::PollMailDisabled => "pollMailDisabled",
+            SetErrorType::PollFinalizing => "pollFinalizing",
+            SetErrorType::PollOutcomeChanged => "pollOutcomeChanged",
+            SetErrorType::PollDeadlinePassed => "pollDeadlinePassed",
+            SetErrorType::PollChoicePassed => "pollChoicePassed",
         }
     }
 }

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -11,7 +11,7 @@ use registry::schema::{
     structs::{Brand, PublicLink},
 };
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 use common::{
@@ -28,7 +28,10 @@ use registry::schema::{
 #[cfg(feature = "enterprise")]
 use trc::AddContext;
 #[cfg(feature = "enterprise")]
-use utils::{map::vec_map::VecMap, outbound::OutboundPolicy};
+use utils::{
+    map::vec_map::VecMap,
+    outbound::{OutboundPolicy, OutboundTarget},
+};
 // SPDX-SnippetEnd
 
 const LINK_SCHEMES: [&str; 3] = ["https", "http", "mailto"];
@@ -36,7 +39,7 @@ const LINK_SCHEMES: [&str; 3] = ["https", "http", "mailto"];
 pub(crate) struct BrandTarget {
     pub parent: Option<Property>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     pub locks: BrandLocks,
@@ -48,7 +51,7 @@ pub(crate) struct BrandTarget {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 pub(crate) enum BrandLocks {
@@ -72,7 +75,7 @@ pub(crate) async fn validate_brand(
     old: Option<&Brand>,
 ) -> trc::Result<Result<(), SetError<Property>>> {
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     {
@@ -139,7 +142,15 @@ pub(crate) async fn validate_brand(
             if let Some(value) = value
                 && old_value.is_none_or(|old| old.as_ref() != Some(value))
                 && !value.trim().is_empty()
-                && let Err(err) = validate_image(value, kind, target.policy)
+                && let Err(err) = validate_image(
+                    value,
+                    kind,
+                    &server
+                        .core
+                        .network
+                        .tenant_trusted_destinations
+                        .access_for(target.policy, OutboundTarget::Url(value)),
+                )
             {
                 return Ok(Err(invalid(&target, property).with_description(err)));
             }
@@ -224,7 +235,7 @@ fn brand_property(target: &BrandTarget, property: Property) -> InvalidProperty<P
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 const BRAND_FIELDS: [BrandField; 13] = [

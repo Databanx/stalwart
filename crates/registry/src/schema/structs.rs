@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -56,7 +56,7 @@ pub struct AcmeProvider {
     #[serde(rename = "renewBefore")]
     pub renew_before: AcmeRenewBefore,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -107,7 +107,7 @@ pub struct AddressBook {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -487,7 +487,7 @@ pub struct Application {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -602,7 +602,7 @@ pub struct ArfExternalReport {
     #[serde(rename = "expiresAt")]
     pub expires_at: UTCDateTime,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -719,7 +719,7 @@ pub struct Authentication {
     #[serde(rename = "defaultGroupRoleIds")]
     pub default_group_role_ids: Map<Id>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "defaultTenantRoleIds")]
@@ -848,7 +848,7 @@ pub struct BackupTargetFileSystem {
 pub enum BlobStore {
     Default,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     Sharded(ShardedBlobStore),
@@ -860,7 +860,7 @@ pub enum BlobStore {
     PostgreSql(PostgreSqlStore),
     MySql(MySqlStore),
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     Mirrored(MirroredBlobStore),
@@ -868,7 +868,7 @@ pub enum BlobStore {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -928,6 +928,490 @@ pub struct BlockedSender {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct Booking {
+    pub status: BookingStatus,
+    pub start: UTCDateTime,
+    pub end: UTCDateTime,
+    #[serde(rename = "hostIds")]
+    pub host_ids: Map<Id>,
+    #[serde(rename = "resourceIds")]
+    pub resource_ids: Map<Id>,
+    #[serde(rename = "privateLink")]
+    pub private_link: Option<String>,
+    pub guests: Map<String>,
+    pub location: Option<BookingLocationChoice>,
+    pub conference: Option<ConferenceRoom>,
+    pub answers: List<FormAnswer>,
+    pub note: Option<String>,
+    #[serde(rename = "hostNote")]
+    pub host_note: Option<String>,
+    #[serde(rename = "calendarId")]
+    pub calendar_id: Option<Id>,
+    #[serde(rename = "eventId")]
+    pub event_id: Option<Id>,
+    #[serde(rename = "eventUid")]
+    pub event_uid: Option<String>,
+    #[serde(rename = "eventAccountId")]
+    pub event_account_id: Option<Id>,
+    #[serde(rename = "eventEtag")]
+    pub event_etag: Option<String>,
+    #[serde(rename = "hostMessage")]
+    pub host_message: Option<String>,
+    #[serde(rename = "suggestedTimes")]
+    pub suggested_times: List<BookingTime>,
+    #[serde(rename = "previousStart")]
+    pub previous_start: Option<UTCDateTime>,
+    #[serde(rename = "rescheduleReason")]
+    pub reschedule_reason: Option<String>,
+    pub cancellation: Option<BookingCancellation>,
+    #[serde(rename = "emailReminders")]
+    pub email_reminders: bool,
+    #[serde(rename = "notifyBooker")]
+    pub notify_booker: bool,
+    #[serde(rename = "accountId")]
+    pub account_id: Id,
+    #[serde(rename = "pageId")]
+    pub page_id: Option<Id>,
+    #[serde(rename = "bookerName")]
+    pub booker_name: String,
+    #[serde(rename = "bookerEmail")]
+    pub booker_email: String,
+    #[serde(rename = "bookerPhone")]
+    pub booker_phone: Option<String>,
+    pub locale: Option<Locale>,
+    #[serde(rename = "timeZone")]
+    pub time_zone: Option<TimeZone>,
+    pub source: BookingActor,
+    #[serde(rename = "verifiedAt")]
+    pub verified_at: Option<UTCDateTime>,
+    #[serde(rename = "consentAt")]
+    pub consent_at: Option<UTCDateTime>,
+    pub history: List<BookingHistoryEntry>,
+    #[serde(rename = "purgeAt")]
+    pub purge_at: Option<UTCDateTime>,
+    pub generation: u64,
+    #[serde(rename = "createdAt")]
+    pub created_at: UTCDateTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingAvailability {
+    pub schedule: Option<String>,
+    #[serde(rename = "targetCalendarId")]
+    pub target_calendar_id: Option<Id>,
+    #[serde(rename = "bufferBefore")]
+    pub buffer_before: Option<Duration>,
+    #[serde(rename = "bufferAfter")]
+    pub buffer_after: Option<Duration>,
+    #[serde(rename = "minimumNotice")]
+    pub minimum_notice: Option<Duration>,
+    pub horizon: Option<Duration>,
+    #[serde(rename = "startDate")]
+    pub start_date: Option<LocalDate>,
+    #[serde(rename = "endDate")]
+    pub end_date: Option<LocalDate>,
+    #[serde(rename = "slotInterval")]
+    pub slot_interval: Option<Duration>,
+    #[serde(rename = "maxPerDay")]
+    pub max_per_day: Option<u64>,
+    #[serde(rename = "maxPerWeek")]
+    pub max_per_week: Option<u64>,
+    #[serde(rename = "maxPerMonth")]
+    pub max_per_month: Option<u64>,
+    #[serde(rename = "lockTimeZone")]
+    pub lock_time_zone: Option<TimeZone>,
+    #[serde(rename = "showPreferredTimes")]
+    pub show_preferred_times: bool,
+    #[serde(rename = "bookOverPatterns")]
+    pub book_over_patterns: Map<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingCancellation {
+    pub at: UTCDateTime,
+    pub by: BookingActor,
+    pub reason: Option<BookingCancelReason>,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingChanges {
+    #[serde(rename = "allowReschedule")]
+    pub allow_reschedule: bool,
+    #[serde(rename = "allowCancel")]
+    pub allow_cancel: bool,
+    #[serde(rename = "cancelReason")]
+    pub cancel_reason: BookingReasonMode,
+    #[serde(rename = "changeCutoff")]
+    pub change_cutoff: Option<Duration>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingConfirmation {
+    #[serde(rename = "requireApproval")]
+    pub require_approval: bool,
+    #[serde(rename = "approvalWindow")]
+    pub approval_window: Option<Duration>,
+    #[serde(rename = "blockWhilePending")]
+    pub block_while_pending: bool,
+    #[serde(rename = "invitationMode")]
+    pub invitation_mode: BookingInvitationMode,
+    #[serde(rename = "replyTo")]
+    pub reply_to: Option<String>,
+    #[serde(rename = "hideHostEmail")]
+    pub hide_host_email: bool,
+    pub links: List<BookingExtraLink>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingDateOverride {
+    pub date: LocalDate,
+    pub intervals: List<BookingTimeInterval>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingDuration {
+    pub length: Duration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingExtraLink {
+    pub label: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingForm {
+    pub questions: List<FormQuestion>,
+    #[serde(rename = "allowGuests")]
+    pub allow_guests: bool,
+    #[serde(rename = "maxGuests")]
+    pub max_guests: u64,
+    #[serde(rename = "allowNote")]
+    pub allow_note: bool,
+    #[serde(rename = "allowedDomains")]
+    pub allowed_domains: Map<String>,
+    #[serde(rename = "verifyEmail")]
+    pub verify_email: BookingEmailVerification,
+    #[serde(rename = "consentText")]
+    pub consent_text: Option<String>,
+    #[serde(rename = "requireTerms")]
+    pub require_terms: bool,
+    #[serde(rename = "cancellationPolicy")]
+    pub cancellation_policy: Option<String>,
+    #[serde(rename = "allowPrefill")]
+    pub allow_prefill: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingHistoryEntry {
+    pub at: UTCDateTime,
+    pub actor: BookingActor,
+    pub action: BookingHistoryAction,
+    #[serde(rename = "accountId")]
+    pub account_id: Option<Id>,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingHost {
+    #[serde(rename = "accountId")]
+    pub account_id: Id,
+    pub status: BookingHostStatus,
+    pub role: BookingHostRole,
+    #[serde(rename = "checkAvailability")]
+    pub check_availability: bool,
+    pub schedule: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "@type")]
+pub enum BookingKind {
+    OneOnOne,
+    Group(BookingKindGroup),
+    Collective,
+    RoundRobin(BookingKindRoundRobin),
+    Resource(BookingKindResource),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingKindGroup {
+    #[serde(rename = "maxSeats")]
+    pub max_seats: u64,
+    #[serde(rename = "showRemainingSeats")]
+    pub show_remaining_seats: bool,
+    #[serde(rename = "lastSeatsThreshold")]
+    pub last_seats_threshold: Option<u64>,
+    #[serde(rename = "showAttendees")]
+    pub show_attendees: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingKindResource {
+    #[serde(rename = "allowResourceChoice")]
+    pub allow_resource_choice: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingKindRoundRobin {
+    #[serde(rename = "rescheduleSameHost")]
+    pub reschedule_same_host: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "@type")]
+pub enum BookingLocation {
+    InPerson(BookingLocationAddress),
+    AttendeeAddress(BookingLocationAttendee),
+    PhoneHostCalls(BookingLocationLabel),
+    PhoneBookerCalls(BookingLocationPhone),
+    Video(BookingLocationVideo),
+    Custom(BookingLocationCustom),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingLocationAddress {
+    pub address: String,
+    #[serde(rename = "showBeforeBooking")]
+    pub show_before_booking: bool,
+    pub key: String,
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingLocationAttendee {
+    pub area: Option<String>,
+    pub key: String,
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingLocationChoice {
+    pub key: String,
+    pub value: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingLocationCustom {
+    pub text: String,
+    #[serde(rename = "showBeforeBooking")]
+    pub show_before_booking: bool,
+    pub key: String,
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingLocationLabel {
+    pub key: String,
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingLocationPhone {
+    pub phone: String,
+    pub key: String,
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingLocationVideo {
+    pub conference: ConferenceSetting,
+    pub key: String,
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingPage {
+    #[serde(rename = "accountId")]
+    pub account_id: Id,
+    pub name: String,
+    pub slug: String,
+    pub description: Option<String>,
+    #[serde(rename = "internalNote")]
+    pub internal_note: Option<String>,
+    pub category: Option<String>,
+    #[serde(rename = "sortOrder")]
+    pub sort_order: u64,
+    pub enable: bool,
+    pub visibility: BookingVisibility,
+    pub audience: BookingAudience,
+    pub kind: BookingKind,
+    pub hosts: List<BookingHost>,
+    #[serde(rename = "hostIds")]
+    pub host_ids: Map<Id>,
+    #[serde(rename = "hostReply")]
+    pub host_reply: Option<BookingHostStatus>,
+    #[serde(rename = "resourceIds")]
+    pub resource_ids: Map<Id>,
+    pub durations: List<BookingDuration>,
+    pub availability: BookingAvailability,
+    pub locations: List<BookingLocation>,
+    pub form: BookingForm,
+    pub confirmation: BookingConfirmation,
+    pub changes: BookingChanges,
+    pub reminders: List<BookingReminder>,
+    #[serde(rename = "privateLinks")]
+    pub private_links: VecMap<String, BookingPrivateLink>,
+    pub retention: Option<Duration>,
+    #[serde(rename = "isTemplate")]
+    pub is_template: bool,
+    #[serde(rename = "assignedAccountIds")]
+    pub assigned_account_ids: Map<Id>,
+    #[serde(rename = "lockedSections")]
+    pub locked_sections: Map<BookingSection>,
+    #[serde(rename = "templateId")]
+    pub template_id: Option<Id>,
+    #[serde(rename = "createdAt")]
+    pub created_at: UTCDateTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingPrivateLink {
+    #[serde(rename = "recipientName")]
+    pub recipient_name: Option<String>,
+    #[serde(rename = "recipientEmail")]
+    pub recipient_email: Option<String>,
+    #[serde(rename = "maxUses")]
+    pub max_uses: u64,
+    pub uses: u64,
+    #[serde(rename = "expiresAt")]
+    pub expires_at: Option<UTCDateTime>,
+    #[serde(rename = "offeredTimes")]
+    pub offered_times: List<BookingTime>,
+    pub duration: Option<Duration>,
+    pub message: Option<String>,
+    pub prefill: List<FormAnswer>,
+    pub generation: u64,
+    pub url: Option<String>,
+    #[serde(rename = "createdAt")]
+    pub created_at: UTCDateTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingProfile {
+    #[serde(rename = "domainId")]
+    pub domain_id: Id,
+    pub slug: Option<String>,
+    #[serde(rename = "previousSlugs")]
+    pub previous_slugs: Map<String>,
+    #[serde(rename = "slugChangedAt")]
+    pub slug_changed_at: Option<UTCDateTime>,
+    pub enable: bool,
+    #[serde(rename = "displayName")]
+    pub display_name: Option<String>,
+    pub avatar: Option<String>,
+    #[serde(rename = "contactEmail")]
+    pub contact_email: Option<String>,
+    #[serde(rename = "contactPhone")]
+    pub contact_phone: Option<String>,
+    pub languages: Map<Locale>,
+    pub paused: bool,
+    #[serde(rename = "pausedUntil")]
+    pub paused_until: Option<UTCDateTime>,
+    #[serde(rename = "pauseMessage")]
+    pub pause_message: Option<String>,
+    #[serde(rename = "notifyAddresses")]
+    pub notify_addresses: Map<String>,
+    #[serde(rename = "calendarId")]
+    pub calendar_id: Option<Id>,
+    #[serde(rename = "calendarDelegation")]
+    pub calendar_delegation: bool,
+    pub schedules: VecMap<String, BookingSchedule>,
+    #[serde(rename = "defaultSchedule")]
+    pub default_schedule: Option<String>,
+    #[serde(rename = "maxBookingsPerDay")]
+    pub max_bookings_per_day: Option<u64>,
+    #[serde(rename = "maxBookingsPerWeek")]
+    pub max_bookings_per_week: Option<u64>,
+    #[serde(rename = "maxBookingsPerMonth")]
+    pub max_bookings_per_month: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingReminder {
+    pub key: String,
+    pub offset: Duration,
+    pub recipients: Map<BookingRecipient>,
+    #[serde(rename = "extraRecipients")]
+    pub extra_recipients: Map<String>,
+    pub subject: Option<String>,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingSchedule {
+    #[serde(rename = "timeZone")]
+    pub time_zone: Option<TimeZone>,
+    #[serde(rename = "weeklyHours")]
+    pub weekly_hours: List<WorkingHoursSlot>,
+    #[serde(rename = "dateOverrides")]
+    pub date_overrides: List<BookingDateOverride>,
+    #[serde(rename = "timeOff")]
+    pub time_off: List<BookingTimeOff>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingSlot {
+    pub start: UTCDateTime,
+    pub end: UTCDateTime,
+    #[serde(rename = "seatsLeft")]
+    pub seats_left: Option<u64>,
+    #[serde(rename = "pageId")]
+    pub page_id: Option<Id>,
+    pub duration: Option<Duration>,
+    #[serde(rename = "excludeBookingId")]
+    pub exclude_booking_id: Option<Id>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingTime {
+    pub start: UTCDateTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingTimeInterval {
+    pub start: LocalTime,
+    pub end: LocalTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookingTimeOff {
+    pub start: UTCDateTime,
+    pub end: UTCDateTime,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Bootstrap {
     #[serde(rename = "defaultHostname")]
     pub default_hostname: String,
@@ -957,7 +1441,7 @@ pub struct Bootstrap {
 #[serde(default)]
 pub struct Brand {
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "displayName")]
@@ -989,7 +1473,7 @@ pub struct Brand {
     #[serde(rename = "cookieNotice")]
     pub cookie_notice: Option<String>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "hidePoweredBy")]
@@ -1002,7 +1486,7 @@ pub struct Brand {
 #[serde(default)]
 pub struct BrandText {
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "displayName")]
@@ -1018,7 +1502,7 @@ pub struct BrandText {
 #[serde(default)]
 pub struct Branding {
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "fieldAccess")]
@@ -1053,7 +1537,7 @@ pub struct Branding {
     #[serde(rename = "cookieNotice")]
     pub cookie_notice: Option<String>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "hidePoweredBy")]
@@ -1111,7 +1595,7 @@ pub struct Cache {
     pub accounts: u64,
     pub roles: u64,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     pub tenants: u64,
@@ -1173,6 +1657,10 @@ pub struct Calendar {
     pub max_attachments_size: u64,
     #[serde(rename = "shareFreeBusy")]
     pub share_free_busy: bool,
+    #[serde(rename = "maxBookingPages")]
+    pub max_booking_pages: Option<u64>,
+    #[serde(rename = "maxPolls")]
+    pub max_polls: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1197,14 +1685,84 @@ pub struct CalendarScheduling {
     pub http_rsvp_enable: bool,
     #[serde(rename = "httpRsvpLinkExpiry")]
     pub http_rsvp_link_expiry: Duration,
-    #[serde(rename = "httpRsvpUrl")]
-    pub http_rsvp_url: Option<String>,
     #[serde(rename = "autoAddInvitations")]
     pub auto_add_invitations: bool,
     #[serde(rename = "maxItipSize")]
     pub max_itip_size: u64,
     #[serde(rename = "maxRecipients")]
     pub max_recipients: u64,
+    #[serde(rename = "bookingEnable")]
+    pub booking_enable: bool,
+    #[serde(rename = "bookingHoldDuration")]
+    pub booking_hold_duration: Duration,
+    #[serde(rename = "bookingCodeExpiry")]
+    pub booking_code_expiry: Duration,
+    #[serde(rename = "bookingCodeAttempts")]
+    pub booking_code_attempts: u64,
+    #[serde(rename = "bookingLinkExpiry")]
+    pub booking_link_expiry: Duration,
+    #[serde(rename = "bookingApprovalWindow")]
+    pub booking_approval_window: Duration,
+    #[serde(rename = "bookingRescheduleRequestExpiry")]
+    pub booking_reschedule_request_expiry: Duration,
+    #[serde(rename = "bookingMaxHorizon")]
+    pub booking_max_horizon: Duration,
+    #[serde(rename = "bookingMaxSlotRange")]
+    pub booking_max_slot_range: Duration,
+    #[serde(rename = "bookingMaxSeats")]
+    pub booking_max_seats: u64,
+    #[serde(rename = "bookingMaxGuests")]
+    pub booking_max_guests: u64,
+    #[serde(rename = "bookingMaxQuestions")]
+    pub booking_max_questions: u64,
+    #[serde(rename = "bookingSlugGracePeriod")]
+    pub booking_slug_grace_period: Duration,
+    #[serde(rename = "bookingFromLocalPart")]
+    pub booking_from_local_part: String,
+    #[serde(rename = "bookingFromName")]
+    pub booking_from_name: Option<String>,
+    #[serde(rename = "pollEnable")]
+    pub poll_enable: bool,
+    #[serde(rename = "pollMaxOptions")]
+    pub poll_max_options: u64,
+    #[serde(rename = "pollMaxParticipants")]
+    pub poll_max_participants: u64,
+    #[serde(rename = "pollMaxInvitationsPerPoll")]
+    pub poll_max_invitations_per_poll: u64,
+    #[serde(rename = "pollMaxInvitationsPerDay")]
+    pub poll_max_invitations_per_day: u64,
+    #[serde(rename = "pollMaxComments")]
+    pub poll_max_comments: u64,
+    #[serde(rename = "pollMaxGridRange")]
+    pub poll_max_grid_range: Duration,
+    #[serde(rename = "pollCodeExpiry")]
+    pub poll_code_expiry: Duration,
+    #[serde(rename = "pollCodeAttempts")]
+    pub poll_code_attempts: u64,
+    #[serde(rename = "pollPendingVoteExpiry")]
+    pub poll_pending_vote_expiry: Duration,
+    #[serde(rename = "pollFollowInterval")]
+    pub poll_follow_interval: Duration,
+    #[serde(rename = "pollFromLocalPart")]
+    pub poll_from_local_part: String,
+    #[serde(rename = "pollFromName")]
+    pub poll_from_name: Option<String>,
+    #[serde(rename = "publicUrl")]
+    pub public_url: Option<String>,
+    #[serde(rename = "captchaMode")]
+    pub captcha_mode: CaptchaMode,
+    #[serde(rename = "captchaDifficulty")]
+    pub captcha_difficulty: u64,
+    #[serde(rename = "readRateLimit")]
+    pub read_rate_limit: Option<Rate>,
+    #[serde(rename = "writeRateLimit")]
+    pub write_rate_limit: Option<Rate>,
+    #[serde(rename = "pageWriteRateLimit")]
+    pub page_write_rate_limit: Option<Rate>,
+    #[serde(rename = "defaultVideoProviderId")]
+    pub default_video_provider_id: Option<Id>,
+    #[serde(rename = "publicLinkKey")]
+    pub public_link_key: SecretTextOptional,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1212,6 +1770,10 @@ pub struct CalendarScheduling {
 pub struct CalendarSettings {
     #[serde(rename = "workingHours")]
     pub working_hours: WorkingHours,
+    #[serde(rename = "defaultVideoProviderId")]
+    pub default_video_provider_id: Option<Id>,
+    #[serde(rename = "pollDefaults")]
+    pub poll_defaults: PollDefaults,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1295,6 +1857,44 @@ pub enum ClusterTaskGroup {
 pub struct ClusterTaskGroupProperties {
     #[serde(rename = "taskTypes")]
     pub task_types: Map<ClusterTaskType>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ConferenceLink {
+    pub url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ConferenceProvider {
+    #[serde(rename = "providerId")]
+    pub provider_id: Id,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ConferenceRoom {
+    #[serde(rename = "providerId")]
+    pub provider_id: Option<Id>,
+    #[serde(rename = "roomId")]
+    pub room_id: Option<String>,
+    pub url: Option<String>,
+    #[serde(rename = "joinUrl")]
+    pub join_url: Option<String>,
+    #[serde(rename = "hostUrl")]
+    pub host_url: Option<String>,
+    #[serde(rename = "externalId")]
+    pub external_id: Option<String>,
+    pub passcode: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "@type")]
+pub enum ConferenceSetting {
+    Default,
+    Provider(ConferenceProvider),
+    Link(ConferenceLink),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1390,7 +1990,7 @@ pub struct DataRetention {
     #[serde(rename = "maxChangesHistory")]
     pub max_changes_history: Option<u64>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "archiveDeletedEmailsFor")]
@@ -1414,7 +2014,7 @@ pub struct DataRetention {
     #[serde(rename = "holdMtaReportsFor")]
     pub hold_mta_reports_for: Option<Duration>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "holdTracesFor")]
@@ -1433,8 +2033,12 @@ pub struct DataRetention {
     pub backup_schedule: Cron,
     #[serde(rename = "backupVerify")]
     pub backup_verify: BackupVerifyMode,
+    #[serde(rename = "holdBookingsFor")]
+    pub hold_bookings_for: Option<Duration>,
+    #[serde(rename = "holdPollsFor")]
+    pub hold_polls_for: Option<Duration>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "metricsCollectionInterval")]
@@ -1505,7 +2109,7 @@ pub struct Dkim1Signature {
     #[serde(rename = "domainId")]
     pub domain_id: Id,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -1530,7 +2134,7 @@ pub struct Dkim2Signature {
     #[serde(rename = "domainId")]
     pub domain_id: Id,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -1620,7 +2224,7 @@ pub struct DmarcExternalReport {
     #[serde(rename = "expiresAt")]
     pub expires_at: UTCDateTime,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -1991,7 +2595,7 @@ pub struct DnsServerAlidns {
     pub line: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2015,7 +2619,7 @@ pub struct DnsServerAutodns {
     pub context: Option<u64>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2047,7 +2651,7 @@ pub struct DnsServerAzureDns {
     pub environment: AzureEnvironment,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2072,7 +2676,7 @@ pub struct DnsServerBaiduCloud {
     pub secret_key: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2102,7 +2706,7 @@ pub struct DnsServerBluecatV2 {
     pub skip_deploy: bool,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2204,7 +2808,7 @@ pub struct DnsServerClouDns {
     pub password: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2226,7 +2830,7 @@ pub struct DnsServerCloud {
     pub secret: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2248,7 +2852,7 @@ pub struct DnsServerCloudflare {
     pub secret: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2273,7 +2877,7 @@ pub struct DnsServerConstellix {
     pub secret_key: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2297,7 +2901,7 @@ pub struct DnsServerCpanel {
     pub token: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2321,7 +2925,7 @@ pub struct DnsServerDnsMadeEasy {
     pub secret: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2345,7 +2949,7 @@ pub struct DnsServerDnsimple {
     pub account_identifier: String,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2368,7 +2972,7 @@ pub struct DnsServerDomeneshop {
     pub secret: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2391,7 +2995,7 @@ pub struct DnsServerEasyDns {
     pub key: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2421,7 +3025,7 @@ pub struct DnsServerEdgeDns {
     pub account_switch_key: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2445,7 +3049,7 @@ pub struct DnsServerExoscale {
     pub secret: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2469,7 +3073,7 @@ pub struct DnsServerGlesys {
     pub api_key: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2493,7 +3097,7 @@ pub struct DnsServerGodaddy {
     pub secret: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2524,7 +3128,7 @@ pub struct DnsServerGoogleCloudDns {
     pub impersonate_service_account: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2550,7 +3154,7 @@ pub struct DnsServerHuaweiCloud {
     pub region: String,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2572,7 +3176,7 @@ pub struct DnsServerHurricane {
     pub credentials: List<HurricaneCredential>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2596,7 +3200,7 @@ pub struct DnsServerIbmCloud {
     pub api_key: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2625,7 +3229,7 @@ pub struct DnsServerInfoblox {
     pub dns_view: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2651,7 +3255,7 @@ pub struct DnsServerInwx {
     pub sandbox: bool,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2673,7 +3277,7 @@ pub struct DnsServerJoker {
     pub auth: JokerAuth,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2702,7 +3306,7 @@ pub struct DnsServerLightsail {
     pub domain: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2725,7 +3329,7 @@ pub struct DnsServerLuaDns {
     pub token: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2748,7 +3352,7 @@ pub struct DnsServerMythicBeasts {
     pub password: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2771,7 +3375,7 @@ pub struct DnsServerNameDotCom {
     pub token: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2799,7 +3403,7 @@ pub struct DnsServerNamecheap {
     pub username: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2822,7 +3426,7 @@ pub struct DnsServerNetcup {
     pub api_key: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2847,7 +3451,7 @@ pub struct DnsServerNifcloud {
     pub secret_key: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2880,7 +3484,7 @@ pub struct DnsServerOracleCloud {
     pub compartment_ocid: String,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2909,7 +3513,7 @@ pub struct DnsServerOvh {
     pub ovh_endpoint: OvhEndpoint,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2933,7 +3537,7 @@ pub struct DnsServerPlesk {
     pub api_key: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2957,7 +3561,7 @@ pub struct DnsServerPorkbun {
     pub secret: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -2983,7 +3587,7 @@ pub struct DnsServerPowerDns {
     pub server_id: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3015,7 +3619,7 @@ pub struct DnsServerRoute53 {
     pub private_zone_only: bool,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3039,7 +3643,7 @@ pub struct DnsServerSpaceship {
     pub secret: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3067,7 +3671,7 @@ pub struct DnsServerTencentCloud {
     pub session_token: SecretKeyOptional,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3091,7 +3695,7 @@ pub struct DnsServerTransip {
     pub private_key_pem: SecretText,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3120,7 +3724,7 @@ pub struct DnsServerTsig {
     pub tsig_algorithm: TsigAlgorithm,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3144,7 +3748,7 @@ pub struct DnsServerUltraDns {
     pub url: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3168,7 +3772,7 @@ pub struct DnsServerVercel {
     pub team_id: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3196,7 +3800,7 @@ pub struct DnsServerVolcengine {
     pub scheme: Option<String>,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3220,7 +3824,7 @@ pub struct DnsServerWebSupport {
     pub secret: SecretKey,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3245,7 +3849,7 @@ pub struct DnsServerYandexCloud {
     pub folder_id: String,
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3277,7 +3881,7 @@ pub struct Domain {
     #[serde(rename = "dnsManagement")]
     pub dns_management: DnsManagement,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3294,8 +3898,10 @@ pub struct Domain {
     pub allow_relaying: bool,
     #[serde(rename = "reportAddressUri")]
     pub report_address_uri: Option<String>,
+    #[serde(rename = "publicHostname")]
+    pub public_hostname: Option<String>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "allowScimProvisioning")]
@@ -3450,7 +4056,7 @@ pub struct EncryptionSettings {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3574,6 +4180,27 @@ pub struct FileSystemStore {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FormAnswer {
+    pub key: String,
+    pub values: Map<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FormQuestion {
+    pub key: String,
+    pub label: String,
+    pub kind: FormQuestionKind,
+    pub required: bool,
+    pub options: Map<String>,
+    pub placeholder: Option<String>,
+    pub help: Option<String>,
+    #[serde(rename = "hostsOnly")]
+    pub hosts_only: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "@type")]
 pub enum FoundationDbCluster {
     File(FoundationDbClusterFile),
@@ -3658,7 +4285,7 @@ pub struct GroupAccount {
     #[serde(rename = "createdAt")]
     pub created_at: UTCDateTime,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -3672,7 +4299,7 @@ pub struct GroupAccount {
     #[serde(rename = "timeZone")]
     pub time_zone: Option<TimeZone>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "externalId")]
@@ -3844,7 +4471,7 @@ pub struct Imap {
 pub enum InMemoryStore {
     Default,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     Sharded(ShardedInMemoryStore),
@@ -3856,7 +4483,7 @@ pub enum InMemoryStore {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4100,7 +4727,7 @@ pub struct LdapDirectory {
     pub description: String,
     pub url: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "urlFailover")]
@@ -4152,7 +4779,7 @@ pub struct LdapDirectory {
     #[serde(rename = "poolTimeoutWait")]
     pub pool_timeout_wait: Duration,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -4190,7 +4817,7 @@ pub enum LookupStore {
     MySql(MySqlStore),
     Sqlite(SqliteStore),
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     Sharded(ShardedInMemoryStore),
@@ -4406,7 +5033,7 @@ pub struct MailingList {
     pub description: Option<String>,
     pub aliases: List<EmailAlias>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -4416,7 +5043,7 @@ pub struct MailingList {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4507,7 +5134,7 @@ pub struct MemoryLookupKeyValue {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4651,7 +5278,7 @@ pub struct Metadata {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4754,7 +5381,7 @@ pub struct MetricsPrometheusProperties {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -5198,7 +5825,7 @@ pub struct MtaVirtualQueue {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -5232,7 +5859,7 @@ pub struct MySqlStore {
     #[serde(rename = "poolMinConnections")]
     pub pool_min_connections: Option<u64>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "readReplicas")]
@@ -5333,7 +5960,7 @@ pub struct OAuthClient {
     #[serde(rename = "expiresAt")]
     pub expires_at: Option<UTCDateTime>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -5390,7 +6017,7 @@ pub struct OidcDirectory {
     #[serde(rename = "claimGroups")]
     pub claim_groups: Option<String>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -5414,13 +6041,6 @@ pub struct OidcDirectory {
     pub allow_id_token_claims: bool,
     #[serde(rename = "lenientIssuerMatch")]
     pub lenient_issuer_match: bool,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    #[serde(rename = "trustedProvider")]
-    pub trusted_provider: bool,
-    // SPDX-SnippetEnd
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -5519,8 +6139,293 @@ pub struct PermissionsList {
     pub disabled_permissions: Map<Permission>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Poll {
+    #[serde(rename = "accountId")]
+    pub account_id: Id,
+    #[serde(rename = "coHostIds")]
+    pub co_host_ids: Map<Id>,
+    #[serde(rename = "domainId")]
+    pub domain_id: Id,
+    #[serde(rename = "linkId")]
+    pub link_id: String,
+    pub slug: Option<String>,
+    pub title: String,
+    pub description: Option<String>,
+    pub location: Option<String>,
+    pub conference: Option<ConferenceSetting>,
+    pub kind: PollKind,
+    pub participation: PollParticipation,
+    #[serde(rename = "voterEmail")]
+    pub voter_email: PollEmailMode,
+    #[serde(rename = "verifyEmail")]
+    pub verify_email: bool,
+    #[serde(rename = "editPolicy")]
+    pub edit_policy: PollEditPolicy,
+    #[serde(rename = "allowIfNeedBe")]
+    pub allow_if_need_be: bool,
+    #[serde(rename = "blankIsNo")]
+    pub blank_is_no: bool,
+    #[serde(rename = "maxVotesPerVoter")]
+    pub max_votes_per_voter: Option<u64>,
+    #[serde(rename = "maxParticipants")]
+    pub max_participants: Option<u64>,
+    #[serde(rename = "timeZone")]
+    pub time_zone: Option<TimeZone>,
+    #[serde(rename = "lockTimeZone")]
+    pub lock_time_zone: bool,
+    pub deadline: Option<UTCDateTime>,
+    #[serde(rename = "autoClosePast")]
+    pub auto_close_past: bool,
+    #[serde(rename = "autoFinalize")]
+    pub auto_finalize: PollAutoFinalize,
+    #[serde(rename = "allowComments")]
+    pub allow_comments: bool,
+    #[serde(rename = "tentativeHolds")]
+    pub tentative_holds: bool,
+    #[serde(rename = "reminderBefore")]
+    pub reminder_before: Option<Duration>,
+    pub language: Option<Locale>,
+    #[serde(rename = "notifyVotes")]
+    pub notify_votes: PollNotifyMode,
+    #[serde(rename = "notifyComments")]
+    pub notify_comments: bool,
+    pub retention: Option<Duration>,
+    pub status: PollStatus,
+    pub remind: bool,
+    #[serde(rename = "closeReason")]
+    pub close_reason: Option<PollCloseReason>,
+    #[serde(rename = "statusMessage")]
+    pub status_message: Option<String>,
+    pub outcome: Option<PollFinal>,
+    pub comments: List<PollComment>,
+    #[serde(rename = "optionRevision")]
+    pub option_revision: u64,
+    pub activity: List<PollActivity>,
+    #[serde(rename = "purgeAt")]
+    pub purge_at: Option<UTCDateTime>,
+    #[serde(rename = "createdAt")]
+    pub created_at: UTCDateTime,
+    #[serde(rename = "closedAt")]
+    pub closed_at: Option<UTCDateTime>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollActivity {
+    pub at: UTCDateTime,
+    #[serde(rename = "accountId")]
+    pub account_id: Option<Id>,
+    pub action: PollActivityAction,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollComment {
+    #[serde(rename = "responseId")]
+    pub response_id: Option<Id>,
+    #[serde(rename = "authorAccountId")]
+    pub author_account_id: Option<Id>,
+    pub author: String,
+    pub text: String,
+    #[serde(rename = "createdAt")]
+    pub created_at: UTCDateTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollDefaults {
+    pub participation: PollParticipation,
+    #[serde(rename = "voterEmail")]
+    pub voter_email: PollEmailMode,
+    #[serde(rename = "verifyEmail")]
+    pub verify_email: bool,
+    #[serde(rename = "editPolicy")]
+    pub edit_policy: PollEditPolicy,
+    #[serde(rename = "allowIfNeedBe")]
+    pub allow_if_need_be: bool,
+    #[serde(rename = "blankIsNo")]
+    pub blank_is_no: bool,
+    #[serde(rename = "allowComments")]
+    pub allow_comments: bool,
+    #[serde(rename = "reminderBefore")]
+    pub reminder_before: Option<Duration>,
+    #[serde(rename = "notifyVotes")]
+    pub notify_votes: PollNotifyMode,
+    #[serde(rename = "notifyComments")]
+    pub notify_comments: bool,
+    #[serde(rename = "calendarId")]
+    pub calendar_id: Option<Id>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollFinal {
+    pub option: Option<String>,
+    pub start: Option<UTCDateTime>,
+    pub duration: Option<Duration>,
+    #[serde(rename = "calendarId")]
+    pub calendar_id: Option<Id>,
+    #[serde(rename = "inviteeIds")]
+    pub invitee_ids: Map<Id>,
+    #[serde(rename = "extraInvitees")]
+    pub extra_invitees: Map<String>,
+    #[serde(rename = "optionalInviteeIds")]
+    pub optional_invitee_ids: Map<Id>,
+    #[serde(rename = "presetRsvp")]
+    pub preset_rsvp: bool,
+    #[serde(rename = "notifyOthers")]
+    pub notify_others: bool,
+    pub message: Option<String>,
+    pub conference: Option<ConferenceRoom>,
+    #[serde(rename = "eventId")]
+    pub event_id: Option<Id>,
+    #[serde(rename = "eventUid")]
+    pub event_uid: Option<String>,
+    pub automatic: bool,
+    #[serde(rename = "finalizedAt")]
+    pub finalized_at: Option<UTCDateTime>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollGrid {
+    #[serde(rename = "startDate")]
+    pub start_date: LocalDate,
+    #[serde(rename = "endDate")]
+    pub end_date: LocalDate,
+    #[serde(rename = "dayStart")]
+    pub day_start: LocalTime,
+    #[serde(rename = "dayEnd")]
+    pub day_end: LocalTime,
+    #[serde(rename = "cellDuration")]
+    pub cell_duration: Duration,
+    #[serde(rename = "meetingDuration")]
+    pub meeting_duration: Option<Duration>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollHold {
+    pub option: String,
+    #[serde(rename = "calendarId")]
+    pub calendar_id: Id,
+    #[serde(rename = "eventId")]
+    pub event_id: Id,
+    pub start: UTCDateTime,
+    pub duration: Duration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "@type")]
+pub enum PollKind {
+    Times(PollOptions),
+    Grid(PollGrid),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollOption {
+    pub when: PollOptionTime,
+    pub description: Option<String>,
+    pub location: Option<String>,
+    pub revision: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollOptionDate {
+    pub date: LocalDate,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollOptionSlot {
+    pub start: UTCDateTime,
+    pub duration: Duration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "@type")]
+pub enum PollOptionTime {
+    Slot(PollOptionSlot),
+    AllDay(PollOptionDate),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollOptions {
+    pub options: VecMap<String, PollOption>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollOrganizerChange {
+    pub at: UTCDateTime,
+    #[serde(rename = "accountId")]
+    pub account_id: Id,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollResponse {
+    #[serde(rename = "accountId")]
+    pub account_id: Id,
+    #[serde(rename = "pollId")]
+    pub poll_id: Id,
+    #[serde(rename = "principalId")]
+    pub principal_id: Option<Id>,
+    pub source: PollResponseSource,
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub required: bool,
+    pub status: PollResponseStatus,
+    pub votes: VecMap<String, PollVote>,
+    pub availability: Option<String>,
+    #[serde(rename = "availabilityRevision")]
+    pub availability_revision: u64,
+    #[serde(rename = "followVotes")]
+    pub follow_votes: bool,
+    #[serde(rename = "wantsReminders")]
+    pub wants_reminders: bool,
+    #[serde(rename = "wantsFinal")]
+    pub wants_final: bool,
+    pub holds: bool,
+    #[serde(rename = "heldEvents")]
+    pub held_events: List<PollHold>,
+    #[serde(rename = "pendingEmail")]
+    pub pending_email: Option<String>,
+    pub locale: Option<Locale>,
+    #[serde(rename = "invitedAt")]
+    pub invited_at: Option<UTCDateTime>,
+    #[serde(rename = "openedAt")]
+    pub opened_at: Option<UTCDateTime>,
+    #[serde(rename = "respondedAt")]
+    pub responded_at: Option<UTCDateTime>,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: Option<UTCDateTime>,
+    #[serde(rename = "verifiedAt")]
+    pub verified_at: Option<UTCDateTime>,
+    #[serde(rename = "remindersSent")]
+    pub reminders_sent: u64,
+    #[serde(rename = "organizerChange")]
+    pub organizer_change: Option<PollOrganizerChange>,
+    pub generation: u64,
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PollVote {
+    pub answer: PollAnswer,
+    pub revision: u64,
+}
+
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -5555,7 +6460,7 @@ pub struct PostgreSqlStore {
     #[serde(rename = "poolRecyclingMethod")]
     pub pool_recycling_method: PostgreSqlRecyclingMethod,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "readReplicas")]
@@ -5606,6 +6511,16 @@ pub struct PublicLinkText {
     pub label: Option<String>,
     pub url: Option<String>,
     pub text: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PublicOptOut {
+    pub email: String,
+    pub polls: bool,
+    pub bookings: bool,
+    #[serde(rename = "createdAt")]
+    pub created_at: UTCDateTime,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -5846,7 +6761,7 @@ pub struct ResourceAccount {
     #[serde(rename = "createdAt")]
     pub created_at: UTCDateTime,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -5860,7 +6775,7 @@ pub struct ResourceAccount {
     #[serde(rename = "timeZone")]
     pub time_zone: Option<TimeZone>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "externalId")]
@@ -5894,7 +6809,7 @@ pub struct RocksDbStore {
 pub struct Role {
     pub description: String,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -6001,6 +6916,17 @@ pub struct SafeSender {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct SchedulingRights {
+    #[serde(rename = "mayUpdate")]
+    pub may_update: bool,
+    #[serde(rename = "mayDestroy")]
+    pub may_destroy: bool,
+    #[serde(rename = "mayReply")]
+    pub may_reply: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Search {
     #[serde(rename = "indexBatchSize")]
     pub index_batch_size: u64,
@@ -6021,7 +6947,7 @@ pub struct Search {
     #[serde(rename = "indexEmailFields")]
     pub index_email_fields: Map<SearchEmailField>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "indexTelemetry")]
@@ -6199,7 +7125,7 @@ pub struct Service {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -6345,7 +7271,7 @@ pub struct SmimeTrustAnchor {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -6535,7 +7461,7 @@ pub struct SpamClassify {
     pub tags: VecMap<String, SpamClassifyTag>,
     pub result: SpamClassifyResult,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "aiGate")]
@@ -6884,7 +7810,7 @@ pub struct SqlDirectory {
     #[serde(rename = "queryEmailAliases")]
     pub query_email_aliases: Option<String>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -6948,6 +7874,13 @@ pub struct SystemSettings {
     pub max_buffered_memory: Option<u64>,
     #[serde(rename = "proxyTrustedNetworks")]
     pub proxy_trusted_networks: Map<IpAddrOrMask>,
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    #[serde(rename = "tenantTrustedDestinations")]
+    pub tenant_trusted_destinations: Map<String>,
+    // SPDX-SnippetEnd
     #[serde(rename = "mailExchangers")]
     pub mail_exchangers: List<MailExchanger>,
     pub services: VecMap<ServiceProtocol, Service>,
@@ -6967,7 +7900,7 @@ pub enum Task {
     DmarcReport(TaskDmarcReport),
     TlsReport(TaskTlsReport),
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     RestoreArchivedItem(TaskRestoreArchivedItem),
@@ -6975,7 +7908,7 @@ pub enum Task {
     DestroyAccount(TaskDestroyAccount),
     AccountMaintenance(TaskAccountMaintenance),
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     TenantMaintenance(TaskTenantMaintenance),
@@ -6990,6 +7923,9 @@ pub enum Task {
     TlsReportWindow(TaskReportWindow),
     ExternalPublicKeyMaintenance(TaskExternalPublicKeyMaintenance),
     BlobRecode(TaskBlobRecode),
+    BookingMessage(TaskBookingMessage),
+    BookingTimeout(TaskBookingTimeout),
+    PollMessage(TaskPollMessage),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -7025,6 +7961,29 @@ pub enum TaskBlobRecodeEncryption {
 pub struct TaskBlobRecodeKey {
     #[serde(rename = "keyId")]
     pub key_id: Id,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TaskBookingMessage {
+    pub reminder: String,
+    pub start: UTCDateTime,
+    #[serde(rename = "accountId")]
+    pub account_id: Id,
+    #[serde(rename = "documentId")]
+    pub document_id: Id,
+    pub status: TaskStatus,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TaskBookingTimeout {
+    pub timeout: TaskBookingTimeoutKind,
+    #[serde(rename = "accountId")]
+    pub account_id: Id,
+    #[serde(rename = "documentId")]
+    pub document_id: Id,
+    pub status: TaskStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -7168,6 +8127,17 @@ pub struct TaskMergeThreads {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct TaskPollMessage {
+    pub action: TaskPollAction,
+    #[serde(rename = "accountId")]
+    pub account_id: Id,
+    #[serde(rename = "documentId")]
+    pub document_id: Id,
+    pub status: TaskStatus,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct TaskReportWindow {
     #[serde(rename = "windowEnd")]
     pub window_end: UTCDateTime,
@@ -7175,7 +8145,7 @@ pub struct TaskReportWindow {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -7295,7 +8265,7 @@ pub struct TaskStoreMaintenance {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -7318,7 +8288,7 @@ pub struct TaskTlsReport {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -7331,6 +8301,8 @@ pub struct Tenant {
     pub permissions: Permissions,
     pub branding: ManagedBrand,
     pub quotas: VecMap<TenantStorageQuota, u64>,
+    #[serde(rename = "defaultVideoProviderId")]
+    pub default_video_provider_id: Option<Id>,
 }
 
 // SPDX-SnippetEnd
@@ -7383,7 +8355,7 @@ pub struct TlsExternalReport {
     #[serde(rename = "expiresAt")]
     pub expires_at: UTCDateTime,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -7484,7 +8456,7 @@ pub struct TlsReportSettings {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -7700,7 +8672,7 @@ pub struct TracerStdout {
 }
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -7743,7 +8715,7 @@ pub struct UserAccount {
     #[serde(rename = "memberGroupIds")]
     pub member_group_ids: Map<Id>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "memberTenantId")]
@@ -7754,7 +8726,7 @@ pub struct UserAccount {
     pub quotas: VecMap<StorageQuota, u64>,
     pub aliases: List<EmailAlias>,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     #[serde(rename = "externalId")]
@@ -7774,6 +8746,267 @@ pub enum UserRoles {
     User,
     Admin,
     Custom(CustomRoles),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "@type")]
+pub enum VideoGaleneKey {
+    Hs256(VideoGaleneSharedKey),
+    Es256(VideoGalenePrivateKey),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoGalenePrivateKey {
+    #[serde(rename = "keyId")]
+    pub key_id: Option<String>,
+    #[serde(rename = "privateKeyPem")]
+    pub private_key_pem: SecretText,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoGaleneSharedKey {
+    #[serde(rename = "keyId")]
+    pub key_id: Option<String>,
+    pub secret: SecretKey,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "@type")]
+pub enum VideoJitsiAuth {
+    None,
+    Token(VideoJitsiToken),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoJitsiToken {
+    #[serde(rename = "appId")]
+    pub app_id: String,
+    #[serde(rename = "appSecret")]
+    pub app_secret: SecretKey,
+    pub audience: String,
+    pub subject: String,
+    #[serde(rename = "validBefore")]
+    pub valid_before: Duration,
+    #[serde(rename = "validAfter")]
+    pub valid_after: Duration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoMiroTalkHostUser {
+    pub username: String,
+    pub password: SecretKey,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "@type")]
+pub enum VideoMiroTalkPresenter {
+    FirstToJoin,
+    HostUser(VideoMiroTalkHostUser),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "@type")]
+pub enum VideoProvider {
+    Jitsi(VideoProviderJitsi),
+    Galene(VideoProviderGalene),
+    Zoom(VideoProviderZoom),
+    BigBlueButton(VideoProviderBigBlueButton),
+    OpenVidu(VideoProviderOpenVidu),
+    MiroTalk(VideoProviderMiroTalk),
+    UrlTemplate(VideoProviderUrlTemplate),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoProviderBigBlueButton {
+    #[serde(rename = "apiUrl")]
+    pub api_url: String,
+    #[serde(rename = "sharedSecret")]
+    pub shared_secret: SecretKey,
+    #[serde(rename = "checksumAlgorithm")]
+    pub checksum_algorithm: VideoChecksumAlgorithm,
+    #[serde(rename = "guestPolicy")]
+    pub guest_policy: VideoGuestPolicy,
+    #[serde(rename = "maxParticipants")]
+    pub max_participants: Option<u64>,
+    #[serde(rename = "allowRecording")]
+    pub allow_recording: bool,
+    #[serde(rename = "endOnCancel")]
+    pub end_on_cancel: bool,
+    pub description: String,
+    pub enable: bool,
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    #[serde(rename = "memberTenantId")]
+    pub member_tenant_id: Option<Id>,
+    // SPDX-SnippetEnd
+    #[serde(rename = "roomPrefix")]
+    pub room_prefix: Option<String>,
+    #[serde(rename = "roomNameLength")]
+    pub room_name_length: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoProviderGalene {
+    #[serde(rename = "baseUrl")]
+    pub base_url: String,
+    pub group: String,
+    pub key: VideoGaleneKey,
+    #[serde(rename = "validBefore")]
+    pub valid_before: Duration,
+    #[serde(rename = "validAfter")]
+    pub valid_after: Duration,
+    #[serde(rename = "allowRecording")]
+    pub allow_recording: bool,
+    pub description: String,
+    pub enable: bool,
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    #[serde(rename = "memberTenantId")]
+    pub member_tenant_id: Option<Id>,
+    // SPDX-SnippetEnd
+    #[serde(rename = "roomPrefix")]
+    pub room_prefix: Option<String>,
+    #[serde(rename = "roomNameLength")]
+    pub room_name_length: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoProviderJitsi {
+    #[serde(rename = "baseUrl")]
+    pub base_url: String,
+    pub auth: VideoJitsiAuth,
+    pub description: String,
+    pub enable: bool,
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    #[serde(rename = "memberTenantId")]
+    pub member_tenant_id: Option<Id>,
+    // SPDX-SnippetEnd
+    #[serde(rename = "roomPrefix")]
+    pub room_prefix: Option<String>,
+    #[serde(rename = "roomNameLength")]
+    pub room_name_length: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoProviderMiroTalk {
+    #[serde(rename = "baseUrl")]
+    pub base_url: String,
+    #[serde(rename = "apiKey")]
+    pub api_key: SecretKey,
+    pub presenter: VideoMiroTalkPresenter,
+    #[serde(rename = "endOnCancel")]
+    pub end_on_cancel: bool,
+    pub description: String,
+    pub enable: bool,
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    #[serde(rename = "memberTenantId")]
+    pub member_tenant_id: Option<Id>,
+    // SPDX-SnippetEnd
+    #[serde(rename = "roomPrefix")]
+    pub room_prefix: Option<String>,
+    #[serde(rename = "roomNameLength")]
+    pub room_name_length: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoProviderOpenVidu {
+    #[serde(rename = "apiUrl")]
+    pub api_url: String,
+    #[serde(rename = "apiKey")]
+    pub api_key: SecretKey,
+    #[serde(rename = "lockRoom")]
+    pub lock_room: bool,
+    #[serde(rename = "maxParticipants")]
+    pub max_participants: Option<u64>,
+    #[serde(rename = "allowRecording")]
+    pub allow_recording: bool,
+    #[serde(rename = "deleteOnCancel")]
+    pub delete_on_cancel: bool,
+    pub description: String,
+    pub enable: bool,
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    #[serde(rename = "memberTenantId")]
+    pub member_tenant_id: Option<Id>,
+    // SPDX-SnippetEnd
+    #[serde(rename = "roomPrefix")]
+    pub room_prefix: Option<String>,
+    #[serde(rename = "roomNameLength")]
+    pub room_name_length: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoProviderUrlTemplate {
+    pub template: String,
+    pub description: String,
+    pub enable: bool,
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    #[serde(rename = "memberTenantId")]
+    pub member_tenant_id: Option<Id>,
+    // SPDX-SnippetEnd
+    #[serde(rename = "roomPrefix")]
+    pub room_prefix: Option<String>,
+    #[serde(rename = "roomNameLength")]
+    pub room_name_length: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VideoProviderZoom {
+    #[serde(rename = "zoomAccountId")]
+    pub zoom_account_id: String,
+    #[serde(rename = "clientId")]
+    pub client_id: String,
+    #[serde(rename = "clientSecret")]
+    pub client_secret: SecretKey,
+    #[serde(rename = "hostUser")]
+    pub host_user: Option<String>,
+    #[serde(rename = "guestEntry")]
+    pub guest_entry: VideoZoomGuestEntry,
+    #[serde(rename = "deleteOnCancel")]
+    pub delete_on_cancel: bool,
+    #[serde(rename = "apiUrl")]
+    pub api_url: String,
+    #[serde(rename = "tokenUrl")]
+    pub token_url: String,
+    pub description: String,
+    pub enable: bool,
+    // SPDX-SnippetBegin
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
+    // SPDX-License-Identifier: LicenseRef-SEL
+    #[cfg(feature = "enterprise")]
+    #[serde(rename = "memberTenantId")]
+    pub member_tenant_id: Option<Id>,
+    // SPDX-SnippetEnd
+    #[serde(rename = "roomPrefix")]
+    pub room_prefix: Option<String>,
+    #[serde(rename = "roomNameLength")]
+    pub room_name_length: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

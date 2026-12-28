@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -8,7 +8,7 @@ use super::server::tls::build_self_signed_cert;
 #[cfg(feature = "exchange")]
 use crate::cache::exchange::ExchangeAccountCache;
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 use crate::auth::TenantCache;
@@ -118,6 +118,7 @@ impl Data {
             #[cfg(feature = "exchange")]
             exchange_sessions: Default::default(),
             harvest_tasks: Arc::new(Semaphore::new(MAX_HARVEST_TASKS)),
+            video_tokens: Default::default(),
             asn_geo_data: Default::default(),
             password_verifier: Default::default(),
         }
@@ -214,7 +215,7 @@ impl Caches {
             roles: Cache::new(cache.roles, (std::mem::size_of::<RoleCache>() + 255) as u64)
                 .with_name("roles"),
             // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+            // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
             // SPDX-License-Identifier: LicenseRef-SEL
             #[cfg(feature = "enterprise")]
             tenants: Cache::new(
@@ -319,6 +320,7 @@ impl Default for Data {
             #[cfg(feature = "exchange")]
             exchange_sessions: Default::default(),
             harvest_tasks: Arc::new(Semaphore::new(MAX_HARVEST_TASKS)),
+            video_tokens: Default::default(),
             asn_geo_data: Default::default(),
             password_verifier: Default::default(),
             lookup_stores: Default::default(),

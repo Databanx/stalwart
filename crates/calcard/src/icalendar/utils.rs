@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -23,6 +23,10 @@ pub fn strip_mailto_scheme(value: &str) -> &str {
         .map_or(value, |(_, address)| address)
 }
 
+const TEXT_MEDIA_PREFIX: &str = "text/";
+
+const ENTRY_NAME_SIZE: usize = 8;
+
 impl ICalendar {
     pub fn uids(&self) -> impl Iterator<Item = &str> {
         self.components
@@ -39,6 +43,23 @@ impl ICalendar {
             .iter()
             .map(|component| component.size())
             .sum()
+    }
+
+    pub(crate) fn contents_size(&self) -> usize {
+        let mut size = 0;
+        for component in &self.components {
+            for entry in &component.entries {
+                size += ENTRY_NAME_SIZE + entry.params.len() * PARAMETER_VALUE_SIZE;
+                for value in &entry.values {
+                    size += match value {
+                        ICalendarValue::Text(text) => text.len(),
+                        ICalendarValue::Binary(data) => data.len(),
+                        _ => VALUE_SIZE,
+                    };
+                }
+            }
+        }
+        size
     }
 
     pub fn component_by_id(&self, id: u32) -> Option<&ICalendarComponent> {
@@ -307,6 +328,24 @@ impl ICalendarEntry {
     pub fn is_derived(&self) -> bool {
         self.parameter(&ICalendarParameterName::Derived)
             .is_some_and(|v| matches!(v, ICalendarParameterValue::Bool(true)))
+    }
+
+    pub fn is_text_styled_description(&self) -> bool {
+        self.name == ICalendarProperty::StyledDescription
+            && matches!(self.values.first(), Some(ICalendarValue::Text(_)))
+            && self.is_underived_text_media()
+    }
+
+    pub fn is_underived_text_media(&self) -> bool {
+        !self.is_derived()
+            && self
+                .parameter(&ICalendarParameterName::Fmttype)
+                .is_none_or(|v| {
+                    v.as_text().is_some_and(|v| {
+                        v.get(..TEXT_MEDIA_PREFIX.len())
+                            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(TEXT_MEDIA_PREFIX))
+                    })
+                })
     }
 
     pub fn calendar_address(&self) -> Option<&str> {

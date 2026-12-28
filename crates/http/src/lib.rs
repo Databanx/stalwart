@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -7,9 +7,11 @@
 #![warn(clippy::large_futures)]
 
 pub mod api;
+mod assets;
 pub mod auth;
 pub mod branding;
 pub mod form;
+mod legacy_rsvp;
 pub mod request;
 mod stream;
 

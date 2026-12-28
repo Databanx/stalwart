@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -437,13 +437,13 @@ impl Iterator for Unavailable<'_> {
     }
 }
 
-pub(crate) fn resolve_tz(time_zone: Option<TimeZone>) -> Tz {
+pub fn resolve_tz(time_zone: Option<TimeZone>) -> Tz {
     time_zone
         .and_then(|time_zone| Tz::iana(time_zone.as_str()))
         .unwrap_or(Tz::UTC)
 }
 
-pub(crate) fn weekday_index(day: Weekday) -> u8 {
+pub fn weekday_index(day: Weekday) -> u8 {
     match day {
         Weekday::Monday => 0,
         Weekday::Tuesday => 1,

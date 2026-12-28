@@ -1,11 +1,11 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
 use super::{LevelTexts, ResolvedBrand};
-use crate::i18n::{self, locale_or_default};
+use crate::i18n;
 use registry::{
     schema::{
         enums::{Locale, PublicLinkKind},
@@ -25,7 +25,7 @@ pub struct BrandTexts<'x> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BrandLink<'x> {
     pub kind: PublicLinkKind,
-    pub label: &'x str,
+    pub label: Option<&'x str>,
     pub url: Option<&'x str>,
     pub text: Option<&'x str>,
 }
@@ -42,7 +42,7 @@ impl ResolvedBrand {
         for level in self.levels() {
             let translation = level.texts.translation(lang);
             // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+            // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
             // SPDX-License-Identifier: LicenseRef-SEL
             #[cfg(feature = "enterprise")]
             if texts.display_name.is_none() {
@@ -60,7 +60,6 @@ impl ResolvedBrand {
     }
 
     pub fn links<'x>(&'x self, lang: &'x str) -> impl Iterator<Item = BrandLink<'x>> + 'x {
-        let locale = locale_or_default(lang);
         self.links.iter().filter_map(move |link| {
             let translation = Translation::find(&link.translations, lang, None);
             let url = translation
@@ -76,8 +75,7 @@ impl ResolvedBrand {
                 kind: link.kind,
                 label: translation
                     .pick(|text| text.label.as_deref())
-                    .or_else(|| non_empty(link.label.as_deref()))
-                    .unwrap_or_else(|| default_link_label(link.kind, locale)),
+                    .or_else(|| non_empty(link.label.as_deref())),
                 url,
                 text,
             })

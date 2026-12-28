@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -221,6 +221,9 @@ impl<T: SessionStream> SessionData<T> {
         let mut added_shared_folder = false;
         for account in self.mailboxes.lock().iter() {
             if let Some(prefix) = &account.prefix {
+                if filter_special_use {
+                    continue;
+                }
                 if !added_shared_folder {
                     if !filter_subscribed
                         && matches_pattern(&patterns, &self.server.core.email.shared_folder)
@@ -294,10 +297,9 @@ impl<T: SessionStream> SessionData<T> {
                         if include_subscribed && is_subscribed {
                             attributes.push(Attribute::Subscribed);
                         }
+                        let role = account.visible_role(mailbox);
                         if include_special_use {
-                            if let Some(special_use) =
-                                AccountView::special_use_attribute(&mailbox.role)
-                            {
+                            if let Some(special_use) = AccountView::special_use_attribute(&role) {
                                 attributes.push(special_use);
                             } else if filter_special_use {
                                 continue;
@@ -310,6 +312,7 @@ impl<T: SessionStream> SessionData<T> {
                                 account.account_id,
                                 mailbox_id,
                                 mailbox,
+                                role,
                                 access_token,
                             )
                         {

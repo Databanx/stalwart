@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -924,6 +924,17 @@ impl BatchBuilder {
             due: u64::MAX,
         }))
         .push_task(id, task, None)
+    }
+
+    pub fn reschedule_task(&mut self, task: Task, previous_due: u64) -> &mut Self {
+        if let Some(id) = TaskId::singleton_of(&task) {
+            self.clear(ValueClass::TaskQueue(TaskQueueClass::Due {
+                id: TaskId::Assigned(id),
+                typ: task.object_type(),
+                due: previous_due,
+            }));
+        }
+        self.schedule_task(task)
     }
 
     fn push_task(

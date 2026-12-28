@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -116,7 +116,7 @@ impl<'x> Context<'x> {
             current_time: super::platform::unix_time(),
             num_redirects: 0,
             num_instructions: 0,
-            num_scanned_bytes: 0,
+            num_scanned_bytes: Cell::new(0),
             num_out_messages: 0,
             has_replied: false,
             last_message_id: 0,

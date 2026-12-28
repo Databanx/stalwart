@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -7,7 +7,7 @@
 use super::ArchivedResource;
 use crate::{
     DavError, DavErrorCondition, DavResourceName,
-    common::{propfind::ExpandedPrincipals, uri::DavUriResource},
+    common::{assert_propfind_permission, propfind::ExpandedPrincipals, uri::DavUriResource},
     file::{DavFileResource, is_symlink},
     principal::propfind::PrincipalPropFind,
 };
@@ -31,6 +31,7 @@ use groupware::RFC_3986;
 use groupware::{cache::GroupwareCache, calendar::Calendar, contact::AddressBook, file::FileNode};
 use http_proto::HttpResponse;
 use hyper::StatusCode;
+use registry::schema::enums::Permission;
 use rkyv::vec::ArchivedVec;
 use store::{
     ValueKey,
@@ -63,6 +64,7 @@ pub(crate) trait DavAclHandler: Sync + Send {
         &self,
         access_token: &AccessToken,
         owner_id: u32,
+        current: &ArchivedVec<ArchivedAclGrant>,
         acl: dav_proto::schema::request::Acl,
         collection: Collection,
     ) -> impl Future<Output = crate::Result<Vec<AclGrant>>> + Send;
@@ -147,7 +149,7 @@ impl DavAclHandler for Server {
 
         // Validate ACEs
         let grants = self
-            .validate_and_map_aces(access_token, account_id, request, collection)
+            .validate_and_map_aces(access_token, account_id, acls, request, collection)
             .await?;
         ShareUpdate {
             collection,
@@ -250,6 +252,7 @@ impl DavAclHandler for Server {
         ) {
             return Err(DavError::Code(StatusCode::FORBIDDEN));
         }
+        assert_propfind_permission(access_token, uri.collection)?;
 
         let archive = self
             .store()
@@ -307,6 +310,7 @@ impl DavAclHandler for Server {
                 Collection::Principal,
                 account_ids.into_iter(),
                 &request,
+                headers.ret,
                 &mut response,
             )
             .await?;
@@ -320,6 +324,7 @@ impl DavAclHandler for Server {
         &self,
         access_token: &AccessToken,
         owner_id: u32,
+        current: &ArchivedVec<ArchivedAclGrant>,
         acl: dav_proto::schema::request::Acl,
         collection: Collection,
     ) -> crate::Result<Vec<AclGrant>> {
@@ -331,7 +336,7 @@ impl DavAclHandler for Server {
         }
         let mut grants = Vec::with_capacity(acl.aces.len());
         // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+        // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
         // SPDX-License-Identifier: LicenseRef-SEL
         #[cfg(feature = "enterprise")]
         let mut owner_tenant_id = None;
@@ -459,6 +464,13 @@ impl DavAclHandler for Server {
                     ))
                 })?
                 .account_id
+                .filter(|&principal_id| {
+                    !is_principal_id_href(&principal_uri)
+                        || may_resolve_principal_id(self, access_token, principal_id)
+                        || current
+                            .iter()
+                            .any(|grant| u32::from(grant.account_id) == principal_id)
+                })
                 .ok_or_else(|| {
                     DavError::Condition(DavErrorCondition::new(
                         StatusCode::FORBIDDEN,
@@ -479,7 +491,7 @@ impl DavAclHandler for Server {
                 })?;
 
             // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+            // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
             // SPDX-License-Identifier: LicenseRef-SEL
             #[cfg(feature = "enterprise")]
             {
@@ -585,6 +597,19 @@ impl DavAclHandler for Server {
     }
 }
 
+fn is_principal_id_href(href: &str) -> bool {
+    href.split_once("/dav/")
+        .and_then(|(_, path)| path.split('/').filter(|part| !part.is_empty()).nth(1))
+        .is_some_and(|account| account.starts_with('_'))
+}
+
+fn may_resolve_principal_id(server: &Server, access_token: &AccessToken, account_id: u32) -> bool {
+    access_token.has_account_access(account_id)
+        || access_token.may_query_any_account()
+        || (server.core.groupware.allow_directory_query
+            && access_token.has_permission(Permission::DavPrincipalList))
+}
+
 pub(crate) trait Privileges {
     fn current_privilege_set(
         &self,
@@ -604,7 +629,12 @@ impl Privileges for AccessToken {
         if self.is_member(account_id) {
             Privilege::all(is_calendar)
         } else {
-            current_user_privilege_set(grants.effective_acl(self))
+            let acl = grants.effective_acl(self);
+            let mut privileges = current_user_privilege_set(acl);
+            if is_calendar && acl.contains(Acl::Read) && !acl.contains(Acl::Modify) {
+                privileges.push(Privilege::WriteProperties);
+            }
+            privileges
         }
     }
 }

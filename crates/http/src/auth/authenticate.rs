@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -164,6 +164,7 @@ impl Authenticator for Server {
 pub trait HttpHeaders {
     fn authorization(&self) -> Option<(&str, &str)>;
     fn authorization_basic(&self) -> Option<&str>;
+    fn is_cross_origin(&self) -> bool;
 }
 
 impl HttpHeaders for HttpRequest {
@@ -182,6 +183,12 @@ impl HttpHeaders for HttpRequest {
                 None
             }
         })
+    }
+
+    fn is_cross_origin(&self) -> bool {
+        self.headers()
+            .get("sec-fetch-site")
+            .is_some_and(|site| hashify::set!(site.as_bytes(), "cross-site", "same-site"))
     }
 }
 

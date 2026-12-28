@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -302,7 +302,8 @@ pub(crate) fn itip_export_component(
                 | ICalendarProperty::Duration
                 | ICalendarProperty::Due
                 | ICalendarProperty::Description
-                | ICalendarProperty::Summary,
+                | ICalendarProperty::Summary
+                | ICalendarProperty::Comment,
                 _,
             ) => {
                 comp.entries.push(entry.clone());
@@ -377,10 +378,9 @@ pub(crate) fn itip_date_params(source: &ICalendarEntry) -> Vec<ICalendarParamete
         .collect()
 }
 
-pub(crate) fn itip_finalize(ical: &mut ICalendar, scheduling_object_ids: &[u16]) {
+pub fn itip_strip_force_send(ical: &mut ICalendar) {
     for comp in ical.components.iter_mut() {
         if comp.component_type.is_scheduling_object() {
-            // Remove scheduling info from non-updated components
             for entry in comp.entries.iter_mut() {
                 if matches!(
                     entry.name,
@@ -393,6 +393,10 @@ pub(crate) fn itip_finalize(ical: &mut ICalendar, scheduling_object_ids: &[u16])
             }
         }
     }
+}
+
+pub(crate) fn itip_finalize(ical: &mut ICalendar, scheduling_object_ids: &[u16]) {
+    itip_strip_force_send(ical);
 
     for comp_id in scheduling_object_ids {
         let comp = &mut ical.components[*comp_id as usize];
@@ -481,6 +485,19 @@ impl ItipMessages {
                 })
                 .collect(),
         }
+    }
+
+    pub fn new_except(mut messages: Vec<ItipMessage<ICalendar>>, skip: &[String]) -> Option<Self> {
+        if skip.is_empty() {
+            return Some(ItipMessages::new(messages));
+        }
+        messages.retain_mut(|message| {
+            message
+                .to
+                .retain(|to| !skip.iter().any(|skip| skip.eq_ignore_ascii_case(to)));
+            !message.to.is_empty()
+        });
+        (!messages.is_empty()).then(|| ItipMessages::new(messages))
     }
 
     pub fn queue(self, batch: &mut BatchBuilder) -> trc::Result<()> {

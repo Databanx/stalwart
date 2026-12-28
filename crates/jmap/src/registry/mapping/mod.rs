@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -23,6 +23,8 @@ use utils::map::vec_map::VecMap;
 
 pub mod account;
 pub mod action;
+pub mod booking_profile;
+pub mod booking_slot;
 pub mod bootstrap;
 pub mod branding;
 pub mod calendar_settings;
@@ -46,9 +48,10 @@ pub mod spam_sample;
 pub mod symmetric_key;
 pub mod task;
 pub mod tls;
+pub mod video_provider;
 
 // SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+// SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
 // SPDX-License-Identifier: LicenseRef-SEL
 #[cfg(feature = "enterprise")]
 pub mod alert;
@@ -70,7 +73,7 @@ pub(crate) struct RegistryGetResponse<'x> {
     pub object_type: ObjectType,
     pub object_flags: u64,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     pub is_tenant_filtered: bool,
@@ -89,7 +92,7 @@ pub(crate) struct RegistrySetResponse<'x> {
     pub response: SetResponse<Registry>,
     pub object_type: ObjectType,
     // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+    // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
     // SPDX-License-Identifier: LicenseRef-SEL
     #[cfg(feature = "enterprise")]
     pub is_tenant_filtered: bool,

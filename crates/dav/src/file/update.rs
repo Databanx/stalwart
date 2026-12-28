@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
@@ -25,7 +25,7 @@ use groupware::{
 };
 use http_proto::HttpResponse;
 use hyper::StatusCode;
-use registry::schema::enums::StorageQuota;
+use registry::schema::enums::{Permission, StorageQuota};
 use store::write::{BatchBuilder, now};
 use store::{
     ValueKey,
@@ -136,7 +136,12 @@ impl FileUpdateRequestHandler for Server {
             {
                 Ok(_) => {}
                 Err(DavError::Code(StatusCode::PRECONDITION_FAILED))
-                    if headers.ret == Return::Representation =>
+                    if headers.ret == Return::Representation
+                        && access_token.has_permission(Permission::DavFileGet)
+                        && (access_token.is_member(account_id)
+                            || resources
+                                .file_acl(access_token, document_id)
+                                .contains(Acl::Read)) =>
                 {
                     let file = node
                         .inner
@@ -180,7 +185,7 @@ impl FileUpdateRequestHandler for Server {
 
             let account = self.account(account_id).await?;
             // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+            // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
             // SPDX-License-Identifier: LicenseRef-SEL
             // Validate quota
             #[cfg(feature = "enterprise")]
@@ -271,7 +276,7 @@ impl FileUpdateRequestHandler for Server {
             })?;
 
             // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+            // SPDX-FileCopyrightText: 2020 Stalwart Labs <hello@stalw.art>
             // SPDX-License-Identifier: LicenseRef-SEL
             // Validate quota
             #[cfg(feature = "enterprise")]

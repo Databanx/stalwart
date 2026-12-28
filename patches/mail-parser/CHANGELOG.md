@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.0.6] - 2026-12-15
+
+### Added
+- Header limits: `MessageParser::max_headers` (header fields in the whole message, 65,536 by default), `max_header_size` (bytes per header block, 1 MiB by default) and `max_header_values` (addresses, identifiers, list items and parameters in the whole message, 262,144 by default). The fields past a limit are skipped and their part is flagged `PartFlags::HEADER_LIMIT`.
+
+### Fixed
+- A message with a very large number of header fields or addresses made the parser allocate many times its size before the caller could check its header limits. The new header limits bound that memory by default.
+
+## [1.0.5] - 2026-12-13
+
+### Fixed
+- A `"` inside an unquoted parameter value opened a quoted string and cut the value short, so `boundary=<"">` gave the boundary `<`. A quote now only opens a quoted string at the start of a value; elsewhere it is kept as written, giving `<"">` (#175).
+- An address with a control character, such as the bare CR in `a@b.example\r@c.example` or a NUL, kept it as part of the address. Such a mailbox now has neither an address nor a display name, and stays in the list so callers can tell an invalid mailbox was there.
+- A comment or folded line inside the domain of an address moved the rest of the domain into the display name, so `a@(x)b.example` gave the address `a@` and `a@b.co(x).uk` gave `a@b.co`. The domain now stays whole, giving `a@b.example` and `a@b.co.uk`.
+
 ## [1.0.4] - 2026-12-03
 
 ### Fixed

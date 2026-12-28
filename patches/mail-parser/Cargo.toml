@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.98"
 name = "mail-parser"
-version = "1.0.4"
+version = "1.0.6"
 authors = ["Stalwart Labs <hello@stalw.art>"]
 build = false
 exclude = ["benches/compare"]
@@ -103,6 +103,11 @@ path = "tests/structure.rs"
 [[test]]
 name = "text_prefix"
 path = "tests/text_prefix.rs"
+
+[[bench]]
+name = "address"
+path = "benches/address.rs"
+harness = false
 
 [[bench]]
 name = "html"

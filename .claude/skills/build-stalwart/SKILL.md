@@ -304,12 +304,22 @@ v1.4.0 came out the same day and was left for later: it rewrote parts of the sea
   - `x:MtaStageData` `enableSpamFilter`: 1.3.2 also classifies authenticated sessions when the expression allows it; before, the code always skipped them. The default `is_empty(authenticated_as)` keeps outgoing mail out of the filter; an override such as `true` would start scoring users' own mail.
   - `x:Domain` with `enable: false`: the flag was ignored and now stops mail and sign-in for the domain.
   - `x:Directory` (Zitadel): `trustedProvider` is gone. It only matters for a directory with `memberTenantId`; one without a tenant stays trusted.
-  - `x:CalendarScheduling` `httpRsvpUrl`: the setting is gone. RSVP links are now `/rsvp#i=...` (the old `/calendar/rsvp` works until it expires), and `/book`, `/poll`, `/video` and `/rsvp` are reserved paths: check that Caddy on `mx1` forwards them.
-- **Inbound mail:** unauthenticated messages without a `From` header, or without a valid author domain in it, are now rejected. Watch rejections after the swap.
+  - `x:CalendarScheduling` `httpRsvpUrl`: the setting is gone. RSVP links are now `/rsvp#i=...` (the old `/calendar/rsvp` works until it expires), and `/book`, `/poll`, `/video` and `/rsvp` are reserved paths: check that Caddy on `mx1` forwards them, plus `/ui-<hash>*` and `/api`, which the pages load. **Write down the `httpRsvpUrl` value first:** the first 1.3.2 boot rewrites the singleton without it, for good (see Rollback).
+  - User Sieve scripts with `:regex`: look-around, back-references and atomic groups are refused now.
+  - `x:OAuthClient`: a dynamically registered client that asks for full access can no longer use the device grant. Confirm no old `localmail-sync` depends on it.
+- **Inbound mail:** unauthenticated messages without a `From` header, or without a valid author domain in it, are now rejected, and so are messages that reach mail-parser 1.0.6's header limits. Watch rejections after the swap. `Email.maxHeaderSize` above 1 MiB counts as 1 MiB and logs a `registry.build-warning`.
+- **Spam scores:** `RCVD_VIA_SMTP_AUTH` is now set for authenticated hops, which changes some inbound scores; watch the ham/spam split and the `DATABANX_ROTSAT_REPORT` rule.
+- **JMAP clients:** `EmailSubmission` `smtpReply` changes from `Code: 250, Enhanced code: 0.0.0, Message: ok` to `250 ok` (built on read, so old submissions change too), and a submission discarded by an MTA hook is reported as accepted.
+- **ACME:** if Stalwart issues the 465/993 certificates, new keys are ECDSA P-384 from the next renewal.
 - **Permissions:** ids grow from 690 to 731 (booking, polls, video providers). Do **not** set `STALWART_UPDATE_ROLE_PERMISSIONS` during the observation window. `bookingEnable` and `pollEnable` default to true, but publishing needs the new permissions.
 - **WebUI 2.3.0** is only needed to manage booking pages, polls and video providers; not a deploy blocker.
 - **Spam rules:** the `url-rewriters` list needs a rule set update (`SpamFilterMaintenance` `updateRules`).
-- **Rollback to v1.2.4-databanx-1:** registry enums only gained values (`Permission` 691–731, `StorageQuota` 20–21, `TaskType` 20–22, `TenantStorageQuota` 11; nothing moved or removed), so the rollback is a binary swap as long as roles were not updated and no booking page, poll or video provider was created.
+- **Rollback to v1.2.4-databanx-1:** registry enums only gained values (`Permission` 691–731, `StorageQuota` 20–21, `TaskType` 20–22, `TenantStorageQuota` 11; nothing moved or removed), so the rollback is a binary swap as long as roles were not updated and no booking page, poll or video provider was created. The review gate ran 1.2.4 → 1.3.2 → 1.2.4 → 1.3.2 in Docker (FDB 7.4.6, relay with `auth: Basic`): mail, events, contacts, tasks and queued messages were read and delivered both ways. What does not survive:
+  - `httpRsvpUrl` comes back `null`: set it again on 1.2.4.
+  - Invitations sent by 1.3.2 carry `/rsvp#i=...` links, which 1.2.4 does not serve.
+  - An `x:CalendarScheduling/set` on 1.2.4 drops `publicLinkKey`; 1.3.2 then generates another one and links signed with the old key stop working.
+
+**Build and review of v1.3.2-databanx-1 (2026-12-28, not deployed).** Docker, cold cache, 20m16s; sha256 `96a63a4ab94f42e33ecbd71fb58ee9ee2f9347fbdb70d6e55a60d0fb68aa26d1`, 97,570,104 bytes. The +8.1 MB over v1.2.4 is upstream's: two copies of AWS-LC (`aws-lc-sys` 0.47 and 0.48), 3 MB more of embedded `resources/` (37 languages, booking and poll pages) and the new `scheduling` crate; the backend `strings` counts did not change. Review gate: **approve** (independent agent). Redis, R2, Zitadel, webhooks and the MTA hook were only compared in code (no change besides license headers in the backends), not exercised.
 
 ## Review gate (required before the PR and before production)
 
